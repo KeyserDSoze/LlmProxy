@@ -160,3 +160,37 @@ test('a model that is still starting cannot be reconfigured until it is up or ha
   // A model that is loading is listed without asking for stopped ones.
   await expect(page.getByRole('article', { name: 'lfm25-24b' }).getByRole('button', { name: 'Capacity' })).toBeDisabled()
 })
+
+test('the answer length announced to clients is saved on its own, without restarting the model', async ({ page }) => {
+  await installMockAdmin(page)
+  const sent = await captureLimits(page)
+  let properties: Record<string, unknown> | null = null
+  await page.route('**/api/admin/models/*/properties', route => {
+    properties = route.request().postDataJSON()
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({}) })
+  })
+  const dialog = await openCapacity(page, 'agic-code-fast')
+
+  const announced = dialog.getByLabel('Largest answer announced to clients')
+  await expect(announced).toHaveValue('4096')
+  await expect(announced.locator('option')).toHaveText(['Not declared', '1K · 1,024 tokens', '2K · 2,048 tokens', '4K · 4,096 tokens', '8K · 8,192 tokens', '16K · 16,384 tokens'])
+  await announced.selectOption('16384')
+  // Only a declaration changed: no restart notice and the button says what it does.
+  await expect(dialog.getByRole('note')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Save announced answer length' }).click()
+
+  await expect(dialog).toHaveCount(0)
+  expect(sent).toEqual([])
+  expect(properties).toMatchObject({ maxOutputTokens: 16384, contextWindowTokens: 16384, supportsTools: true })
+})
+
+test('the announced answer choices never go beyond the window and can be cleared', async ({ page }) => {
+  await installMockAdmin(page)
+  const dialog = await openCapacity(page, 'agic-code-fast')
+  const announced = dialog.getByLabel('Largest answer announced to clients')
+  await announced.selectOption('')
+  await expect(dialog.getByRole('button', { name: 'Save announced answer length' })).toBeEnabled()
+  await dialog.getByLabel('Edit runtime context').selectOption('8192')
+  // Choosing a smaller window while the announced answer is 4096 still fits; a value above the window cannot be picked.
+  await expect(announced.locator('option').last()).toHaveText(/8K/)
+})

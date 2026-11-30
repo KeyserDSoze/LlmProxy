@@ -659,10 +659,21 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
         }
       } catch (reason) { failures.push(`${target.label}: ${reason instanceof Error ? reason.message : String(reason)}`) }
     }
+    // The announced answer length is a declaration on the model, saved on its own (no restart).
+    if (plan.publishedOutput !== undefined && capacityFor?.properties) {
+      try {
+        const declared = capacityFor.properties
+        await api.updateModelProperties(capacityFor.modelId, {
+          supportsStreaming: declared.streaming, supportsTools: declared.tools, supportsVision: declared.vision, supportsReasoning: declared.reasoning,
+          contextWindowTokens: declared.contextWindow ?? null, maxOutputTokens: plan.publishedOutput
+        })
+        accepted++
+      } catch (reason) { failures.push(`${t('capacity.publishedOutput')}: ${reason instanceof Error ? reason.message : String(reason)}`) }
+    }
     // Nothing went through: keep the dialog open with the reasons. If some did, close it and say what is left.
     if (accepted === 0) return failures.join('\n')
     setCapacityFor(null)
-    setMessage(plan.savedOnly ? t('capacity.savedOnly') : t('capacity.started'))
+    setMessage(plan.targets.length === 0 ? t('props.saved') : plan.savedOnly ? t('capacity.savedOnly') : t('capacity.started'))
     if (failures.length > 0) setError(t('capacity.partial') + ' ' + failures.join(' · '))
     await Promise.all([load(), refresh()])
     return null

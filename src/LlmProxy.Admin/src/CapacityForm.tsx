@@ -2,13 +2,14 @@ import { FormEvent, useState } from 'react'
 import { useT } from './uiPreferences'
 import {
   GPU_FRACTION_STEPS, OUTPUT_STEPS, SEQUENCE_STEPS, contextChoices, defaultSyncPublished, limitsChanged,
-  perRequestTokens, shortTokens, sharesContextPool, stepsWith
+  perRequestTokens, publishedOutputChoices, shortTokens, sharesContextPool, stepsWith
 } from './capacityOptions'
 import type { Limits } from './capacityOptions'
 import type { CapacityRequest, Deployment, ManagedInstallation } from './types'
 
 export type CapacityTarget = { deploymentId: string; label: string; body: CapacityRequest }
-export type CapacityPlan = { targets: CapacityTarget[]; savedOnly: boolean }
+/** `publishedOutput`: undefined = leave the declared maximum answer alone, null = no longer declared. */
+export type CapacityPlan = { targets: CapacityTarget[]; savedOnly: boolean; publishedOutput?: number | null }
 export type CapacitySibling = { deployment: Deployment; nodeName: string }
 
 /**
@@ -34,6 +35,8 @@ export default function CapacityForm({ item, nodeName, ceiling, curated, sibling
   const [draft, setDraft] = useState<Limits>(initial)
   const [custom, setCustom] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
+  const initialOutput = item.properties?.maxOutputTokens ?? null
+  const [declaredOutput, setDeclaredOutput] = useState<number | null>(initialOutput)
   const [syncChoice, setSyncChoice] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -42,10 +45,15 @@ export default function CapacityForm({ item, nodeName, ceiling, curated, sibling
   const offerSync = Boolean(item.properties) && (item.surface === undefined || item.surface === 'OpenAi' || item.surface === 'Embedding')
   const sync = syncChoice ?? defaultSyncPublished(published, runtime, initial, siblings.length, picked.size)
   const dirty = limitsChanged(initial, draft)
+  const outputChanged = offerSync && declaredOutput !== initialOutput
   const contextValid = Number.isInteger(draft.context) && draft.context >= 256 && draft.context <= ceiling
   const outputValid = runtime !== 'airllm' || draft.output == null || draft.output <= draft.context
   const perRequest = perRequestTokens(runtime, draft.context, draft.sequences)
-  const canSubmit = !busy && contextValid && outputValid && (!running || dirty || picked.size > 0)
+  // What clients are told about the answer length must fit in what they are told about the window.
+  const publishedLimit = sync ? perRequest : published ?? draft.context
+  const declaredOutputValid = declaredOutput == null || declaredOutput <= publishedLimit
+  const onlyDeclaration = outputChanged && !dirty && picked.size === 0
+  const canSubmit = !busy && contextValid && outputValid && declaredOutputValid && (!running || dirty || picked.size > 0 || outputChanged)
 
   const body = (extra: Partial<CapacityRequest>): CapacityRequest => ({
     maxModelLen: draft.context, maxNumSeqs: draft.sequences,
@@ -55,7 +63,7 @@ export default function CapacityForm({ item, nodeName, ceiling, curated, sibling
 
   async function submit(applyNow: boolean) {
     const targets: CapacityTarget[] = []
-    if (dirty || !running) targets.push({ deploymentId: item.id, label: nodeName, body: body({ applyNow }) })
+    if (!onlyDeclaration && (dirty || !running)) targets.push({ deploymentId: item.id, label: nodeName, body: body({ applyNow }) })
     for (const sibling of siblings.filter(entry => picked.has(entry.deployment.id)))
       targets.push({
         deploymentId: sibling.deployment.id, label: sibling.nodeName,
@@ -65,7 +73,8 @@ export default function CapacityForm({ item, nodeName, ceiling, curated, sibling
     if (sync && offerSync && targets.length > 0) targets[0] = { ...targets[0], body: { ...targets[0].body, syncPublishedContext: true } }
     setBusy(true); setError(null)
     try {
-      const problem = await onApply({ targets, savedOnly: !applyNow && picked.size === 0 })
+      const problem = await onApply({ targets, savedOnly: !applyNow && picked.size === 0,
+        ...(outputChanged ? { publishedOutput: declaredOutput } : {}) })
       if (problem) setError(problem)
     } finally { setBusy(false) }
   }
@@ -129,6 +138,16 @@ export default function CapacityForm({ item, nodeName, ceiling, curated, sibling
         {t('capacity.syncPublished').replace('{n}', perRequest.toLocaleString())}</label>
     </div>}
 
+    {offerSync && <label>{t('capacity.publishedOutput')}
+      <select aria-label={t('capacity.publishedOutput')} value={declaredOutput ?? ''}
+        onChange={event => setDeclaredOutput(event.target.value === '' ? null : Number(event.target.value))}>
+        <option value="">{t('capacity.publishedOutputNone')}</option>
+        {publishedOutputChoices(initialOutput, Math.max(publishedLimit, initialOutput ?? 0)).map(value => <option key={value} value={value}>{tokenText(value)}</option>)}
+      </select>
+      {!declaredOutputValid && <span className="error" role="alert">≤ {publishedLimit.toLocaleString()}</span>}
+      <span className="muted capacityHint">{t('capacity.publishedOutputHint')}</span>
+    </label>}
+
     {siblings.length > 0 && <fieldset className="capacitySiblings">
       <legend>{t('capacity.otherServers')}</legend>
       {siblings.map(({ deployment, nodeName: name }) => <label className="inlineCheck" key={deployment.id}>
@@ -140,11 +159,11 @@ export default function CapacityForm({ item, nodeName, ceiling, curated, sibling
       <p className="muted">{t('capacity.otherServersHint')}</p>
     </fieldset>}
 
-    {running && <div className="notice" role="note">{t('capacity.restartNotice')}</div>}
+    {running && !onlyDeclaration && <div className="notice" role="note">{t('capacity.restartNotice')}</div>}
     <div className="modalActions">
       <button type="button" className="secondary" onClick={onCancel}>{t('publishing.cancel')}</button>
-      {!running && <button type="button" className="secondary" disabled={!canSubmit} onClick={() => void submit(false)}>{t('catalog.saveLimits')}</button>}
-      <button className="primary" disabled={!canSubmit}>{running ? t('capacity.applyRestart') : t('capacity.applyStart')}</button>
+      {!running && !onlyDeclaration && <button type="button" className="secondary" disabled={!canSubmit} onClick={() => void submit(false)}>{t('catalog.saveLimits')}</button>}
+      <button className="primary" disabled={!canSubmit}>{onlyDeclaration ? t('capacity.savePublishedOutput') : running ? t('capacity.applyRestart') : t('capacity.applyStart')}</button>
     </div>
   </form>
 }

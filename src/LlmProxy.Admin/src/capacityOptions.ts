@@ -2,6 +2,8 @@
 export const CONTEXT_STEPS = [4096, 8192, 16384, 32768, 49152, 65536, 98304, 131072, 196608, 262144] as const
 export const SEQUENCE_STEPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128] as const
 export const OUTPUT_STEPS = [64, 128, 256, 512, 1024, 2048, 4096] as const
+/** Largest answer announced to clients on /v1/models/details (a declaration: the engine and each request's max_tokens decide). */
+export const PUBLISHED_OUTPUT_STEPS = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072] as const
 export const GPU_FRACTION_STEPS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95] as const
 
 /** Media runtimes serve one fixed profile: there is no context, answer length or parallelism to change. */
@@ -56,4 +58,9 @@ export function publishedFollowsRuntime(published: number | null | undefined, ru
 export function defaultSyncPublished(published: number | null | undefined, runtime: string | undefined, current: Limits,
   otherServers: number, otherServersSelected: number): boolean {
   return publishedFollowsRuntime(published, runtime, current) && otherServersSelected === otherServers
+}
+
+/** Choices for the published maximum answer: the usual steps that fit in the window, plus the current value even if unusual. */
+export function publishedOutputChoices(current: number | null | undefined, window: number): number[] {
+  return stepsWith(PUBLISHED_OUTPUT_STEPS, current, Math.max(window, current ?? 0)).filter(value => value <= window || value === current)
 }

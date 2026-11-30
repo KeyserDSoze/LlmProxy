@@ -43,6 +43,12 @@ A stopped model uses `start-jobs` with the same `profile`. An Agent refusal (HTT
 
 *Also tell clients the new window* changes the context read on `GET /v1/models/details` to what the runtime now serves per request (and lowers the declared maximum output if it no longer fits). It is on by default only when the advertised value followed the runtime before and no other server keeps the old size under the same name; it is off when a person set a different number. It changes a declaration only; it never blocks a request. It is applied after the model is verified healthy, and not when the new limits were rolled back.
 
+## Longest answer announced to clients
+
+The Capacity dialog of chat and embedding models also has **Largest answer announced to clients**: a dropdown (1K up to the window, or *Not declared*) for the `max_output_tokens` read on `GET /v1/models/details`. It is the same declaration as *Published properties*, reachable from where context is decided. It never restarts the model and never limits a request: each request chooses `max_tokens` inside the window (an API key policy may cap it). If only this value changes, the button reads **Save announced answer length** and sends `PUT /api/admin/models/{id}/properties` (audited as `model.properties`); the value cannot exceed the window being announced (the new per-request window when *Also tell clients the new window* is ticked).
+
+Important: a client that sends its own `max_tokens` (for example 8192) is stopped by the runtime at that number whatever is announced here. Raising the announcement tells well-behaved clients what to ask for; it does not change what a client already sends.
+
 ## Other servers
 
 When the same logical model is installed on other servers, they are listed under *Same model on other servers*. Ticking them applies the same context and parallelism there as separate operations: each server restarts on its own, engine-specific settings (GPU fraction, AirLLM output) are left as they are there, and a **stopped** server is updated but **not started** (`keepStopped`). There is no all-or-nothing: one server can fail or roll back while another succeeds, and the dialog reports which.

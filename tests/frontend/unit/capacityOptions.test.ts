@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
-  contextChoices, defaultSyncPublished, limitsChanged, perRequestTokens, publishedFollowsRuntime, shortTokens, sharesContextPool, stepsWith
+  contextChoices, defaultSyncPublished, limitsChanged, perRequestTokens, publishedFollowsRuntime, publishedOutputChoices, shortTokens, sharesContextPool, stepsWith
 } from '../../../src/LlmProxy.Admin/src/capacityOptions'
 
 describe('capacity options', () => {
+  it('offers announced answer lengths that fit the window and keeps an unusual current value', () => {
+    expect(publishedOutputChoices(null, 16384)).toEqual([1024, 2048, 4096, 8192, 16384])
+    expect(publishedOutputChoices(8192, 131072)).toEqual([1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072])
+    expect(publishedOutputChoices(3000, 8192)).toEqual([1024, 2048, 3000, 4096, 8192])
+    expect(publishedOutputChoices(32768, 8192)).toContain(32768)
+  })
+
   it('offers the usual steps up to the model ceiling and keeps an unusual current value', () => {
     expect(contextChoices(32768, 262144)).toEqual([4096, 8192, 16384, 32768, 49152, 65536, 98304, 131072, 196608, 262144])
     expect(contextChoices(12288, 32768)).toEqual([4096, 8192, 12288, 16384, 32768])

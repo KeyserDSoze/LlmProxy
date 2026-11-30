@@ -1,3 +1,7 @@
+## Unreleased — Announced answer length in Capacity
+
+- **Capacity has a "Largest answer announced to clients" dropdown** (chat and embedding models): the `max_output_tokens` published on `/v1/models/details`, from 1K up to the window or *Not declared*. It is saved on its own (no restart, no request limit) with **Save announced answer length**, or together with a context change. See `docs/model-capacity.md`.
+
 ## Unreleased — Songs: `POST /v1/audio/songs` and the Music kind
 
 - **New endpoint `POST /v1/audio/songs`** (LlmProxy extension, in the style of `/v1/audio/speech`): `style` (required), optional `lyrics` (empty = instrumental), `title`, `duration` (10–600 s), `language`, `response_format` (`mp3`, `wav`, `flac`, `opus`) and runtime hints (`bpm`, `key`, `seed`, `thinking`). The answer is the **audio file** with `Content-Type` and `Content-Disposition` (the title names the download and is written into the file tags), plus `X-Audio-Format/Duration/Seed`. Validated at the gateway, routed only to models of the new kind, never retried after the runtime accepted the song, up to 30 minutes per call. The call is synchronous: behind Cloudflare Tunnel (about 100 s) long songs end in HTTP 524; asynchronous jobs are on the roadmap.
