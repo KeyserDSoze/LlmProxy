@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using LlmProxy.Api.Http;
 using LlmProxy.Api.Security;
 using LlmProxy.Application.Abstractions;
 using LlmProxy.Application.Governance;
@@ -226,6 +227,10 @@ public static class OpenAiEndpoints
 
             var excluded = new HashSet<Guid>();
             var client = httpClientFactory.CreateClient("vllm");
+            // Keeps a reverse proxy from dropping the request while the model works (see ResponseKeepAlive).
+            var keepAlive = new ResponseKeepAlive(context,
+                ResponseKeepAlive.ModeFor(requestObject["stream"] is JsonValue streamFlag && streamFlag.TryGetValue<bool>(out var wantsStream) && wantsStream),
+                ResponseKeepAliveOptions.From(context.RequestServices.GetRequiredService<IConfiguration>()), stopwatch);
 
             for (var attempt = 1; attempt <= MaxUpstreamAttempts; attempt++)
             {
@@ -280,7 +285,8 @@ public static class OpenAiEndpoints
 
                 try
                 {
-                    upstream = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, headerTimeout.Token);
+                    upstream = await keepAlive.WhileWaitingAsync(() =>
+                        client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, headerTimeout.Token));
                     upstreamHeaderMilliseconds = upstreamStopwatch.ElapsedMilliseconds;
                 }
                 catch (OperationCanceledException) when (
@@ -378,8 +384,22 @@ public static class OpenAiEndpoints
                         continue;
                     }
 
-                    context.Response.StatusCode = finalStatusCode;
-                    CopyResponseHeaders(upstream, context.Response);
+                    if (keepAlive.Committed && !upstream.IsSuccessStatusCode)
+                    {
+                        // The status line was sent while the model worked: the error travels in the body, the real status stays in the metrics.
+                        finalErrorCode = "upstream_error";
+                        ObserveCompletedAttempt(performanceTracker, route.DeploymentId, infrastructureHealthy: finalStatusCode < 500,
+                            stopwatch, attemptStartedMilliseconds, null);
+                        await ResponseKeepAlive.TryWriteCommittedErrorAsync(context,
+                            UpstreamErrorBody(await ReadBoundedTextAsync(upstream, inferenceCancellationToken)));
+                        return;
+                    }
+
+                    if (!context.Response.HasStarted)
+                    {
+                        context.Response.StatusCode = finalStatusCode;
+                        CopyResponseHeaders(upstream, context.Response);
+                    }
                     var observer = new OpenAiResponseObserver(
                         IsEventStream(upstream),
                         () => stopwatch.ElapsedMilliseconds);
@@ -480,7 +500,7 @@ public static class OpenAiEndpoints
                 publicModelName ?? string.Empty);
             finalStatusCode = routingError.StatusCode;
             finalErrorCode = routingError.Code;
-            if (routingError.RetryAfterSeconds is int retryAfter)
+            if (routingError.RetryAfterSeconds is int retryAfter && !context.Response.HasStarted)
             {
                 context.Response.Headers.RetryAfter = retryAfter.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
@@ -554,6 +574,13 @@ public static class OpenAiEndpoints
 
         if (context.Response.HasStarted)
         {
+            if (ResponseKeepAlive.IsCommitted(context) && !context.Items.ContainsKey(ResponseKeepAlive.ContentStartedItem))
+            {
+                await WriteGatewayErrorAsync(context, StatusCodes.Status503ServiceUnavailable, "gateway_unavailable", "capacity_lease_lost",
+                    "Distributed inference capacity lease safety was lost while the request was running. Retry shortly.");
+                return;
+            }
+
             context.Items[LlmProxy.Api.Observability.InferenceContentLoggingMiddleware.StreamFailureItem] = "capacity_lease_lost";
             context.Abort();
             return;
@@ -607,9 +634,12 @@ public static class OpenAiEndpoints
         if (observer.IsStreaming)
         {
             context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
-            context.Response.Headers.CacheControl = "no-cache";
-            context.Response.Headers["X-Accel-Buffering"] = "no";
-            await context.Response.StartAsync(cancellationToken);
+            if (!context.Response.HasStarted)
+            {
+                context.Response.Headers.CacheControl = "no-cache";
+                context.Response.Headers["X-Accel-Buffering"] = "no";
+                await context.Response.StartAsync(cancellationToken);
+            }
         }
 
         await using var source = await upstream.Content.ReadAsStreamAsync(cancellationToken);
@@ -638,6 +668,7 @@ public static class OpenAiEndpoints
                 }
 
                 observer.Observe(buffer.AsSpan(0, read));
+                ResponseKeepAlive.MarkContentStarted(context);
                 await context.Response.Body.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                 if (observer.IsStreaming)
                 {
@@ -706,11 +737,51 @@ public static class OpenAiEndpoints
         destination.Headers.Remove("transfer-encoding");
     }
 
-    private static Task WriteGatewayErrorAsync(HttpContext context, int statusCode, string type, string code, string message)
+    /// <summary>The body of an upstream error as the client gets it after the status line was already sent.</summary>
+    internal static string UpstreamErrorBody(string raw)
     {
+        try
+        {
+            if (JsonNode.Parse(raw) is JsonObject) return raw;
+        }
+        catch (System.Text.Json.JsonException) { }
+        return new JsonObject
+        {
+            ["error"] = new JsonObject
+            {
+                ["message"] = string.IsNullOrWhiteSpace(raw) ? "The inference runtime returned an error." : raw.Length > 2000 ? raw[..2000] : raw,
+                ["type"] = "upstream_error", ["code"] = "upstream_error"
+            }
+        }.ToJsonString();
+    }
+
+    private static async Task<string> ReadBoundedTextAsync(HttpResponseMessage upstream, CancellationToken cancellationToken)
+    {
+        await using var source = await upstream.Content.ReadAsStreamAsync(cancellationToken);
+        var buffer = new byte[64 * 1024];
+        var read = 0;
+        while (read < buffer.Length)
+        {
+            var count = await source.ReadAsync(buffer.AsMemory(read), cancellationToken);
+            if (count == 0) break;
+            read += count;
+        }
+        return Encoding.UTF8.GetString(buffer, 0, read);
+    }
+
+    private static async Task WriteGatewayErrorAsync(HttpContext context, int statusCode, string type, string code, string message)
+    {
+        if (context.Response.HasStarted)
+        {
+            // Only possible after the keep-alive sent the status line: the error goes into the body.
+            var json = System.Text.Json.JsonSerializer.Serialize(new { error = new { message, type, code } });
+            if (!await ResponseKeepAlive.TryWriteCommittedErrorAsync(context, json)) context.Abort();
+            return;
+        }
+
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
-        return context.Response.WriteAsJsonAsync(new
+        await context.Response.WriteAsJsonAsync(new
         {
             error = new
             {

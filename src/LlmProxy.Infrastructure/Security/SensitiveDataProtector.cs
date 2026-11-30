@@ -95,4 +95,37 @@ public sealed class SensitiveDataProtector
             CryptographicOperations.ZeroMemory(associatedData);
         }
     }
+
+    /// <summary>Encrypts bytes (for example a generated audio file) as <c>nonce | tag | ciphertext</c>, bound to <paramref name="purpose"/>.</summary>
+    public byte[] ProtectBytes(ReadOnlySpan<byte> plaintext, string purpose)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(purpose);
+        var payload = new byte[NonceBytes + TagBytes + plaintext.Length];
+        RandomNumberGenerator.Fill(payload.AsSpan(0, NonceBytes));
+        var associatedData = Encoding.UTF8.GetBytes(purpose);
+        try
+        {
+            using var aes = new AesGcm(_key, TagBytes);
+            aes.Encrypt(payload.AsSpan(0, NonceBytes), plaintext, payload.AsSpan(NonceBytes + TagBytes),
+                payload.AsSpan(NonceBytes, TagBytes), associatedData);
+            return payload;
+        }
+        finally { CryptographicOperations.ZeroMemory(associatedData); }
+    }
+
+    public byte[] UnprotectBytes(byte[] payload, string purpose)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(purpose);
+        if (payload is null || payload.Length < NonceBytes + TagBytes) throw new CryptographicException("Invalid ciphertext.");
+        var plaintext = new byte[payload.Length - NonceBytes - TagBytes];
+        var associatedData = Encoding.UTF8.GetBytes(purpose);
+        try
+        {
+            using var aes = new AesGcm(_key, TagBytes);
+            aes.Decrypt(payload.AsSpan(0, NonceBytes), payload.AsSpan(NonceBytes + TagBytes), payload.AsSpan(NonceBytes, TagBytes),
+                plaintext, associatedData);
+            return plaintext;
+        }
+        finally { CryptographicOperations.ZeroMemory(associatedData); }
+    }
 }

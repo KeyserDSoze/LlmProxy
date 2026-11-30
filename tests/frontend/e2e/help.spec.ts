@@ -42,9 +42,11 @@ test('each kind of model has its own tab with a runnable example and the right p
 
   await endpoints.getByRole('tab', { name: /^Music/ }).click()
   await expect(page).toHaveURL(/tab=music/)
-  await expect(card('Generate a song').locator('pre')).toContainText('/v1/audio/songs')
-  await expect(card('Generate a song').locator('pre')).toContainText('--output song.mp3')
-  await expect(card('A song takes minutes').getByText(/HTTP 524/)).toBeVisible()
+  await expect(card('Generate a song (a background job)').locator('pre')).toContainText('/v1/audio/songs')
+  await expect(card('Generate a song (a background job)').getByText(/202 Accepted/)).toBeVisible()
+  await expect(card('Follow the job and download the song').locator('pre')).toContainText('/v1/jobs/$JOB_ID/result')
+  await expect(card('Follow the job and download the song').locator('pre')).toContainText('--output song.mp3')
+  await expect(card('Instrumental with options').locator('pre')).toContainText('Prefer: respond-async, wait=30')
 
   await endpoints.getByRole('tab', { name: /^Embeddings/ }).click()
   await expect(card('Embeddings').locator('pre')).toContainText('/v1/embeddings')

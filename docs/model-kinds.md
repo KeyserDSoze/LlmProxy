@@ -31,7 +31,7 @@ Limits to know: dense vectors only; very long inputs are bounded by the served c
 
 ## Music
 
-`POST /v1/audio/songs` turns lyrics (or an instrumental brief), a style and a title into an audio file. The first curated model is ACE-Step 1.5 on the new `acestep` runtime (NVIDIA GPU, fixed profile, no Capacity button). The call is synchronous and a song takes minutes, so mind the Cloudflare ~100 s limit. Full contract, runtime, weights and open questions: `docs/music-generation.md`.
+`POST /v1/audio/songs` turns lyrics (or an instrumental brief), a style and a title into an audio file. The first curated model is ACE-Step 1.5 on the new `acestep` runtime (NVIDIA GPU, fixed profile, no Capacity button). The call is synchronous and a song takes minutes, so it always runs as a background job (`202` + `/v1/jobs`, `docs/long-requests.md`). Full contract, runtime, weights and open questions: `docs/music-generation.md`.
 
 ## Voice (streaming)
 

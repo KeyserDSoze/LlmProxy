@@ -389,6 +389,29 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
             b.ToTable("runtime_engine_policies");
         });
 
+        modelBuilder.Entity("LlmProxy.Infrastructure.Persistence.AsyncJobRecord", b =>
+        {
+            b.Property<Guid>("Id").HasColumnType("uuid");
+            b.Property<DateTimeOffset?>("CompletedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<string>("ErrorCode").HasMaxLength(100).HasColumnType("character varying(100)");
+            b.Property<DateTimeOffset>("ExpiresAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<string>("InstanceId").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
+            b.Property<string>("LogicalModel").HasMaxLength(160).HasColumnType("character varying(160)");
+            b.Property<string>("OwnerKey").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            b.Property<string>("Path").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            b.Property<byte[]>("ResultCiphertext").HasColumnType("bytea");
+            b.Property<string>("ResultContentType").HasMaxLength(200).HasColumnType("character varying(200)");
+            b.Property<string>("ResultHeadersJson").HasMaxLength(2000).HasColumnType("character varying(2000)");
+            b.Property<long?>("ResultLength").HasColumnType("bigint");
+            b.Property<int?>("ResultStatusCode").HasColumnType("integer");
+            b.Property<string>("Status").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            b.HasKey("Id");
+            b.HasIndex("ExpiresAtUtc");
+            b.HasIndex("OwnerKey", "CreatedAtUtc");
+            b.ToTable("async_jobs");
+        });
+
         modelBuilder.Entity("LlmProxy.Infrastructure.Persistence.DataProtectionKeyRecord", b =>
         {
             b.Property<string>("FriendlyName").HasMaxLength(200).HasColumnType("character varying(200)");

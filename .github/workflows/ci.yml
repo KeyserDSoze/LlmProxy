@@ -703,6 +703,9 @@ jobs:
       - name: Route catalog PostgreSQL outage smoke suite
         run: bash tests/backend/integration/route_catalog_smoke.sh
 
+      - name: Long request smoke suite (keep-alive and background jobs)
+        run: bash tests/backend/integration/long_request_smoke.sh
+
       - name: Data retention smoke suite
         run: bash tests/backend/integration/retention_smoke.sh
 

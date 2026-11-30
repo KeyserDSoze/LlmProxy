@@ -33,28 +33,29 @@ Content-Type: application/json
 | `response_format` | no | `mp3` (default), `wav`, `flac` or `opus`. |
 | `bpm`, `key`, `seed`, `thinking` | no | Runtime hints: tempo (30-300), key (`A minor`), a seed for a repeatable result, `thinking: true` to let the 1.7B planner write the structure first (slower). Checked by the runtime, which answers `422 invalid_song_request` with the field name. |
 
-**Response**: not JSON. HTTP 200 with the audio bytes, `Content-Type` (`audio/mpeg`, `audio/wav`, `audio/flac`, `audio/ogg`), `Content-Disposition: attachment; filename="evening-tide.mp3"; filename*=UTF-8''...` and, when the runtime reports them, `X-Audio-Format`, `X-Audio-Duration` (seconds) and `X-Audio-Seed`. `Cache-Control: no-store`.
+**Response**: `202` with the job (see below); the finished job's result is not JSON but HTTP 200 with the audio bytes, `Content-Type` (`audio/mpeg`, `audio/wav`, `audio/flac`, `audio/ogg`), `Content-Disposition: attachment; filename="evening-tide.mp3"; filename*=UTF-8''...` and, when the runtime reports them, `X-Audio-Format`, `X-Audio-Duration` (seconds) and `X-Audio-Seed`. `Cache-Control: no-store`.
 
-Errors use the usual JSON shape: `400 invalid_song_request` (gateway validation), `404 model_not_found`, `503 model_not_running`, `429 capacity_exhausted` / `rate_limit_exceeded`, `422 song_generation_failed` / `invalid_song_request` (runtime), `504 song_timeout`.
+Errors use the usual JSON shape: `400 invalid_song_request` (gateway validation), `404 model_not_found`, `503 model_not_running`, `429 capacity_exhausted` / `rate_limit_exceeded` / `too_many_jobs`, `422 song_generation_failed` / `invalid_song_request` (runtime), `504 song_timeout`. Failures of the background run are the job's result.
 
 ```bash
-curl --max-time 1800 -X POST "$BASE_URL/v1/audio/songs" \
+curl -i -X POST "$BASE_URL/v1/audio/songs" \
   -H "Authorization: Bearer $LLMPROXY_API_KEY" -H "Content-Type: application/json" \
-  -d '{"model":"studio","title":"Evening Tide","style":"warm acoustic pop","lyrics":"[Verse]\nHello","duration":60}' \
-  --output song.mp3
+  -d '{"model":"studio","title":"Evening Tide","style":"warm acoustic pop","lyrics":"[Verse]\nHello","duration":60}'
+# HTTP/1.1 202 Accepted   Location: /v1/jobs/job_4f1c0e...
+curl "$BASE_URL/v1/jobs/job_4f1c0e..." -H "Authorization: Bearer $LLMPROXY_API_KEY"            # status
+curl "$BASE_URL/v1/jobs/job_4f1c0e.../result" -H "Authorization: Bearer $LLMPROXY_API_KEY" --output song.mp3
 ```
 
 It is also listed in `GET /v1/models/details` (`type: "music"`, input `text`, output `audio`, endpoint `/v1/audio/songs`), `GET /v1/modalities`, Admin → *Music*, the Playground *Music* tab and Help → *Music*.
 
-## Synchronous by design, and its limit
+## A song is a background job
 
-A song takes minutes, not milliseconds. The gateway keeps the request open until the runtime has the finished file (the per-request ceiling at the gateway is 30 minutes) and never retries a song after the runtime accepted it (a second attempt would burn the GPU twice). Consequences to know:
+A song takes minutes, so `POST /v1/audio/songs` **always** runs as a job (`docs/long-requests.md`): the gateway answers `202 Accepted` with `Location: /v1/jobs/job_...` and the client polls `GET /v1/jobs/{id}` (`running`, `completed`, `failed`, `canceled`, with the seconds elapsed: there is no percentage), then downloads `GET /v1/jobs/{id}/result`, which is the audio with its `Content-Type`, `Content-Disposition` and `X-Audio-*` headers. `DELETE` cancels it. `Prefer: wait=N` (0-55, default 2) holds the connection so a very short song, or an immediate error such as `400 invalid_song_request` or `404 model_not_found`, comes back directly instead of as a job.
 
-- **Cloudflare Tunnel cuts a response that takes more than about 100 seconds** with HTTP 524. For songs that need longer, call the gateway directly (LAN/VPN) or keep durations short until asynchronous jobs exist.
-- One song at a time per runtime: ACE-Step has a single worker. Other requests wait for gateway capacity (`maxConcurrency` 1) or get `429`.
-- A client disconnect cancels the gateway call; the runtime may still finish the song it already started.
-
-Asynchronous mode (`POST` returns a job id, then `GET /v1/audio/songs/{id}`) is on the roadmap; it is the right shape for long songs and public tunnels but needs durable job storage for the result.
+- Nothing depends on how long the connection lives: Cloudflare Tunnel's ~100 s limit and client timeouts no longer matter.
+- The result is stored encrypted for 24 hours, readable only by the key that asked, and deleted after that or on `DELETE`.
+- One song at a time per runtime: ACE-Step has a single worker. Further jobs wait for gateway capacity (`maxConcurrency` 1) or fail with `429 capacity_exhausted`.
+- A gateway restart fails the jobs it was running (`gateway_restarted`); the runtime may still finish the song it started.
 
 ## Runtime: ACE-Step 1.5
 
@@ -91,4 +92,4 @@ Admin → *Music* → *Discover & install* → **ACE-Step 1.5 — Song generatio
 
 1. Build `Dockerfile.arm64` natively on the Spark and generate a first song (time per second of audio, memory, quality for Italian lyrics).
 2. Measure the real `maxConcurrency` (one) and the GPU memory next to a chat model on the same unified memory.
-3. Decide on asynchronous jobs if songs routinely exceed the Cloudflare limit.
+3. Measure real song times to size `AsyncJobs__MaxMinutes` and the per-key job limit.

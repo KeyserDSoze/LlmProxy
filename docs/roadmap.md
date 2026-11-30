@@ -379,7 +379,7 @@ NVIDIA Personal AI Router (PAIR) was evaluated and rejected for the current dire
 
 - IMPLEMENTED / VALIDATION PENDING: `POST /v1/audio/songs`, kind `MusicGeneration`, ACE-Step 1.5 runtime `acestep` (see `docs/music-generation.md`).
 - NEXT: build the ARM64 image on the real Spark, generate a first song, measure time per second of audio and GPU memory beside a chat model; calibrate `maxConcurrency` (1).
-- NEXT: asynchronous mode (job id, durable result store, `GET /v1/audio/songs/{id}`) for songs beyond the Cloudflare ~100 s limit.
+- IMPLEMENTED / VALIDATION PENDING IN PRODUCTION: asynchronous songs and `Prefer: respond-async` jobs, plus keep-alive for slow chat/images/embeddings (`docs/long-requests.md`). NEXT: queue with position, webhooks, Admin job list, cross-replica cancel.
 - LATER: a second music runtime (HeartMuLa Apache-2.0; YuE after a licence review), stem separation (Demucs) as its own kind of tool.
 
 ## Multi-runtime inference roadmap (2026-10-09)

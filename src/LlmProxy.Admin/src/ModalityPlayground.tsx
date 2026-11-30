@@ -1,5 +1,5 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { testModality, type ModalityTestResponse } from './api'
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { testModality, type BackgroundJob, type ModalityTestResponse } from './api'
 import type { Model } from './types'
 
 export type PlaygroundModality = 'image' | 'speech' | 'music' | 'transcription' | 'embedding'
@@ -34,6 +34,8 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
   const [language, setLanguage] = useState('')
   const [inputs, setInputs] = useState('LlmProxy routes requests to local models.\nA second sentence to embed.')
   const [running, setRunning] = useState(false)
+  const [job, setJob] = useState<BackgroundJob | null>(null)
+  const abort = useRef<AbortController | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [shown, setShown] = useState<Shown | null>(null)
 
@@ -51,7 +53,8 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
 
   async function run(event: FormEvent) {
     event.preventDefault()
-    setRunning(true); setError(null); setShown(null)
+    setRunning(true); setError(null); setShown(null); setJob(null)
+    abort.current = new AbortController()
     try {
       if (modality === 'image') {
         const summary = await testModality('images', { model, prompt, n: 1, size, response_format: 'b64_json' })
@@ -64,7 +67,7 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
           lines: summary.blob ? [`${summary.contentType || 'audio'} · ${(summary.blob.size / 1024).toFixed(1)} KiB`] : [summary.text ?? ''] })
       } else if (modality === 'music') {
         const summary = await testModality('songs', { model, title: songTitle.trim() || undefined, style: songStyle, lyrics: songLyrics.trim() || undefined,
-          duration: songDuration, response_format: songFormat })
+          duration: songDuration, response_format: songFormat }, abort.current.signal, setJob)
         setShown({ summary, audioUrl: summary.blob ? URL.createObjectURL(summary.blob) : undefined,
           lines: summary.blob ? [`${summary.contentType || 'audio'} · ${(summary.blob.size / 1024).toFixed(1)} KiB`] : [summary.text ?? ''] })
       } else if (modality === 'transcription') {
@@ -88,8 +91,9 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
         ].filter(Boolean) })
       }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    } finally { setRunning(false) }
+      if (!(failure instanceof DOMException && failure.name === 'AbortError')) setError(failure instanceof Error ? failure.message : String(failure))
+      else setError('Canceled.')
+    } finally { setRunning(false); setJob(null); abort.current = null }
   }
 
   const empty = models.length === 0
@@ -127,13 +131,16 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
         {modality === 'embedding' && <label>Texts (one per line)
           <textarea aria-label="Texts to embed" value={inputs} onChange={event => setInputs(event.target.value)} rows={6} required /></label>}
         <div className="actions"><button className="primary" disabled={!model || running || (modality === 'embedding' && inputLines.length === 0)}>
-          {running ? 'Running…' : `Run ${spec.noun} test`}</button></div>
+          {running ? 'Running…' : `Run ${spec.noun} test`}</button>
+          {running && modality === 'music' && <button type="button" className="secondary" onClick={() => abort.current?.abort()}>Cancel</button>}</div>
       </form>
     </section>
     <section className="panel">
       <div className="panelTitle"><h2>Result</h2></div>
       {error && <div className="error" role="alert">{error}</div>}
-      {!error && !shown && <p className="muted">{running ? 'Waiting for the model…' : 'Run a test to see the answer here.'}</p>}
+      {!error && !shown && <p className="muted" role="status">{running
+        ? job ? `Background job ${job.status} · ${Math.round(job.elapsed_seconds)} s. A song takes a few minutes; you can cancel it.` : 'Waiting for the model…'
+        : 'Run a test to see the answer here.'}</p>}
       {shown && <div className="stack" role="status">
         <p><strong>HTTP {shown.summary.status}</strong> · {shown.summary.latencyMilliseconds} ms{shown.summary.requestId ? <> · <span className="mono">{shown.summary.requestId}</span></> : null}</p>
         {shown.imageUrl && <img alt="Generated image" src={shown.imageUrl} style={{ maxWidth: '100%', borderRadius: 8 }} />}

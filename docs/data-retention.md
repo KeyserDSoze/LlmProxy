@@ -151,6 +151,10 @@ CI      35075387110 SUCCESS
 
 The 90/730/365/30-day defaults are product defaults, not customer compliance policy. Confirm production durations, backup destination/encryption and any immutable external audit/export requirements with the target environment. Full-body request audit can be configured up to 4015 days when policy requires it, but operators must size PostgreSQL, backups and encryption-key recovery accordingly. For analytical history alone, prefer aggregate rollups or exports instead of extending payload retention unnecessarily.
 
+## Background job results (`async_jobs`)
+
+Answers of `Prefer: respond-async` jobs and songs are kept only until the caller downloads or deletes them or they expire: **24 hours** by default (`AsyncJobs__RetentionHours`, 1-168). The body is AES-GCM encrypted (key derived from `Authentication__ApiKeyPepper`, bound to the job id), never logged, readable only by the credential that created the job. A worker deletes expired rows every ten minutes; jobs a restart killed are marked failed. Not part of backups' meaning: restoring a backup can bring back unexpired encrypted results, which are deleted by the same worker. See `docs/long-requests.md`.
+
 ## Full-body inference content logs
 
 Full request/response payload logging is intentionally separate from `request_metrics` and daily usage rollups.

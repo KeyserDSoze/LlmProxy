@@ -89,6 +89,50 @@ test('song generation sends the brief and returns a player', async ({ page }) =>
   expect(body).not.toHaveProperty('lyrics')
 })
 
+test('a long song runs as a background job that the Playground follows, shows progress for and plays when done', async ({ page }) => {
+  await install(page)
+  await page.addInitScript(() => { (globalThis as { __LLMPROXY_POLL_MS?: number }).__LLMPROXY_POLL_MS = 150 })
+  let polls = 0
+  let posted: Record<string, unknown> | null = null
+  await page.route('**/api/admin/testing/songs', route => {
+    posted = route.request().postDataJSON()
+    return route.fulfill({ status: 202, contentType: 'application/json', headers: { location: '/api/admin/testing/jobs/job_abc' },
+      body: JSON.stringify({ id: 'job_abc', object: 'llmproxy.job', status: 'running', elapsed_seconds: 0, url: '/api/admin/testing/jobs/job_abc' }) })
+  })
+  await page.route('**/api/admin/testing/jobs/job_abc', route => {
+    polls += 1
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'job_abc', status: polls < 3 ? 'running' : 'completed', elapsed_seconds: polls * 40, url: '/api/admin/testing/jobs/job_abc' }) })
+  })
+  await page.route('**/api/admin/testing/jobs/job_abc/result', route =>
+    route.fulfill({ contentType: 'audio/mpeg', headers: { 'x-llmproxy-request-id': 'req-song-9' }, body: Buffer.from('ID3....') }))
+  await page.goto('/admin/playground?tab=music')
+  await page.getByRole('button', { name: 'Run music test' }).click()
+
+  await expect(page.getByText(/Background job running · 40 s/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible()
+  await expect(page.getByLabel('Generated song')).toBeVisible()
+  expect(polls).toBeGreaterThanOrEqual(3)
+  expect(posted).toMatchObject({ model: 'studio-demo', response_format: 'mp3' })
+})
+
+test('a background song can be canceled from the Playground', async ({ page }) => {
+  await install(page)
+  await page.addInitScript(() => { (globalThis as { __LLMPROXY_POLL_MS?: number }).__LLMPROXY_POLL_MS = 100 })
+  let deleted = false
+  await page.route('**/api/admin/testing/songs', route => route.fulfill({ status: 202, contentType: 'application/json',
+    body: JSON.stringify({ id: 'job_x', status: 'running', elapsed_seconds: 5, url: '/api/admin/testing/jobs/job_x' }) }))
+  await page.route('**/api/admin/testing/jobs/job_x', route => {
+    if (route.request().method() === 'DELETE') { deleted = true; return route.fulfill({ status: 202, contentType: 'application/json', body: '{}' }) }
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'job_x', status: 'running', elapsed_seconds: 6, url: '/api/admin/testing/jobs/job_x' }) })
+  })
+  await page.goto('/admin/playground?tab=music')
+  await page.getByRole('button', { name: 'Run music test' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(page.getByRole('alert')).toContainText('Canceled')
+  await expect.poll(() => deleted).toBe(true)
+})
+
 test('speech to text uploads the file and shows the transcript', async ({ page }) => {
   await install(page)
   let posted = ''

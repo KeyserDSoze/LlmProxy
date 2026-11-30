@@ -106,7 +106,20 @@ OpenAI-compatible: `{"model": "bge-m3", "input": "text"}`. `input` is a string, 
 
 ### `POST /v1/audio/songs`
 
-LlmProxy extension (OpenAI has no music API). Body: `model`, `style` (required, up to 2000 characters), `lyrics` (optional, up to 10 000; empty = instrumental), `title` (optional, up to 200; names the download and is tagged into the file), `duration` (10-600 seconds, default 90), `language` (`en`, `it`, ... or `auto`), `response_format` (`mp3` default, `wav`, `flac`, `opus`) and optional runtime hints `bpm`, `key`, `seed`, `thinking`. The answer is the **audio bytes** with `Content-Type` and `Content-Disposition` (plus `X-Audio-Format`/`X-Audio-Duration`/`X-Audio-Seed`), not JSON. The gateway validates the brief (`400 invalid_song_request`), routes only to models of kind `music`, never retries after the runtime accepted the song and waits up to 30 minutes; the request is synchronous, so behind Cloudflare Tunnel (about 100 s) long songs end in `524`. Content logs keep metadata only. Details: `docs/music-generation.md`.
+LlmProxy extension (OpenAI has no music API). Body: `model`, `style` (required, up to 2000 characters), `lyrics` (optional, up to 10 000; empty = instrumental), `title` (optional, up to 200; names the download and is tagged into the file), `duration` (10-600 seconds, default 90), `language` (`en`, `it`, ... or `auto`), `response_format` (`mp3` default, `wav`, `flac`, `opus`) and optional runtime hints `bpm`, `key`, `seed`, `thinking`. A song **always runs as a background job**: the answer is `202 Accepted` with a job (`Location: /v1/jobs/job_...`), unless it finishes (or fails) within `Prefer: wait=N` (default 2 s), when the audio (or the error) is returned directly. The result of the job is the **audio bytes** with `Content-Type` and `Content-Disposition` (plus `X-Audio-Format`/`X-Audio-Duration`/`X-Audio-Seed`), not JSON. The gateway validates the brief (`400 invalid_song_request`), routes only to models of kind `music` and never retries after the runtime accepted the song. Content logs keep metadata only. Details: `docs/music-generation.md`, `docs/long-requests.md`.
+
+## Long requests: `Prefer: respond-async` and `/v1/jobs`
+
+Applies to chat, responses, images, speech, transcriptions, translations, embeddings (songs always). `Prefer: respond-async[, wait=N]` answers `202` with `Location: /v1/jobs/job_<id>`; `wait` (0-55 s, default 2) returns the answer directly when it comes sooner. A streamed request (`stream: true`) is refused (`400 async_not_supported_for_streaming`).
+
+| Call | Answer |
+| --- | --- |
+| `GET /v1/jobs/{id}` | `{id, object: "llmproxy.job", status: running|completed|failed|canceled, endpoint, model, created_at, completed_at, expires_at, elapsed_seconds, http_status, content_type, result_bytes, error: {code}, url, result_url}` |
+| `GET /v1/jobs/{id}/result` | the stored answer exactly as the synchronous call returned it (status, `Content-Type`, `Content-Disposition`, `X-Audio-*`, body); `409 job_not_finished`, `410` canceled, `404` unknown/expired/not yours |
+| `DELETE /v1/jobs/{id}` | `202` cancels a running job, `204` deletes a finished one |
+| `GET /v1/jobs` | the caller's jobs (up to 50, newest first) |
+
+Jobs belong to the API key that created them, are stored encrypted and expire after 24 hours. Without `Prefer`, a slow request is kept alive instead: SSE comments on streams after 15 s, spaces before the JSON after 60 s; a late failure then travels in the body because the `200` was already sent. See `docs/long-requests.md`.
 
 ### `GET /v1/realtime?model=<name>` (streaming voice)
 

@@ -123,6 +123,8 @@ builder.Services.AddScoped<DataRetentionService>();
 builder.Services.AddHostedService<DataRetentionWorker>();
 builder.Services.AddScoped<ContentLogRetentionService>();
 builder.Services.AddHostedService<ContentLogRetentionWorker>();
+builder.Services.AddSingleton<LlmProxy.Api.Jobs.AsyncJobService>();
+builder.Services.AddHostedService<LlmProxy.Api.Jobs.AsyncJobMaintenanceWorker>();
 builder.Services.AddSingleton<IDeploymentPerformanceTracker, InMemoryDeploymentPerformanceTracker>();
 builder.Services.AddSingleton<INodeRuntimeMetricsTracker, VllmRuntimeMetricsTracker>();
 builder.Services.AddSingleton<IDeploymentRuntimeMetricsTracker, DeploymentRuntimeMetricsTracker>();
@@ -291,6 +293,7 @@ app.UseRateLimiter();
 app.UseAuthorization();
 app.UseMiddleware<InferenceApiKeyMiddleware>();
 app.UseMiddleware<RequestBodyLimitMiddleware>();
+app.UseMiddleware<LlmProxy.Api.Jobs.AsyncJobMiddleware>();
 app.UseMiddleware<InferenceContentLoggingMiddleware>();
 app.UseMiddleware<OutputTokenBudgetMiddleware>();
 

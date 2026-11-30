@@ -77,7 +77,7 @@ describe('help examples', () => {
   it('covers every endpoint the gateway serves with the parameters it actually requires', () => {
     const all = Object.values(buildHelpExamples(models)).flat().map(item => item.code).join('\n')
     for (const path of ['/v1/models', '/v1/models/details?type=chat', '/v1/modalities', '/v1/chat/completions', '/v1/responses',
-      '/v1/images/generations', '/v1/audio/speech', '/v1/audio/transcriptions', '/v1/audio/translations', '/v1/audio/songs', '/v1/embeddings', '/v1/realtime', '/v1/systemone', '/v1/systemone/models'])
+      '/v1/images/generations', '/v1/audio/speech', '/v1/audio/transcriptions', '/v1/audio/translations', '/v1/audio/songs', '/v1/jobs/', '/v1/embeddings', '/v1/realtime', '/v1/systemone', '/v1/systemone/models'])
       expect(all, path).toContain(path)
     const examples = buildHelpExamples(models)
     const byId = (id: string) => Object.values(examples).flat().find(item => item.id === id)!
@@ -86,7 +86,10 @@ describe('help examples', () => {
     expect(byId('speech').code).toContain('"voice":"af_heart"')
     expect(byId('speech').code).toContain('--output speech.wav')
     expect(byId('song').code).toContain('"style"')
-    expect(byId('song').code).toContain('--output song.mp3')
+    expect(byId('song-poll').code).toContain('/v1/jobs/$JOB_ID/result')
+    expect(byId('song-poll').code).toContain('--output song.mp3')
+    expect(byId('long-requests').code).toContain('Prefer: respond-async, wait=30')
+    expect(byId('long-requests').note).toContain('about 100 seconds')
     expect(byId('song').code).toContain('"model":"your-music-model"')
     expect(byId('song-instrumental').code).toContain('"response_format":"wav"')
     expect(byId('transcription').code).toContain('-F file=@audio.wav')

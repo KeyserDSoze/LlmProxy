@@ -27,6 +27,7 @@ public static class TestingAdminEndpoints
         }
 
         LlmProxy.Api.Multimodal.MultimodalEndpoints.MapAdminTests(group);
+        LlmProxy.Api.Jobs.AsyncJobEndpoints.MapAdmin(group);
 
         group.MapGet("/chat/diagnosis", async (
             string model, GatewayDbContext db, IDeploymentCatalog catalog, CancellationToken token) =>

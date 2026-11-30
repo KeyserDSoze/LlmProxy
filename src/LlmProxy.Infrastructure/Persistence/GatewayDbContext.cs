@@ -33,6 +33,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
     public DbSet<ManagedInstallDeclarationRecord> ManagedInstallDeclarations => Set<ManagedInstallDeclarationRecord>();
     public DbSet<DataProtectionKeyRecord> DataProtectionKeys => Set<DataProtectionKeyRecord>();
     public DbSet<RuntimeEnginePolicyRecord> RuntimeEnginePolicies => Set<RuntimeEnginePolicyRecord>();
+    public DbSet<AsyncJobRecord> AsyncJobs => Set<AsyncJobRecord>();
     public DbSet<ProductUpdatePolicyRecord> ProductUpdatePolicies => Set<ProductUpdatePolicyRecord>();
     public DbSet<SystemOneDefaultRecord> SystemOneDefaults => Set<SystemOneDefaultRecord>();
     public DbSet<DailyUsageRollupRecord> DailyUsageRollups => Set<DailyUsageRollupRecord>();
@@ -286,6 +287,23 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             entity.Property(x => x.RestartModels).HasDefaultValue(true);
             entity.Property(x => x.LastResult).HasMaxLength(20);
             entity.Property(x => x.LastMessage).HasMaxLength(600);
+        });
+
+        modelBuilder.Entity<AsyncJobRecord>(entity =>
+        {
+            entity.ToTable("async_jobs");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.OwnerKey).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Path).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.LogicalModel).HasMaxLength(160);
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.InstanceId).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.ResultContentType).HasMaxLength(200);
+            entity.Property(x => x.ResultHeadersJson).HasMaxLength(2000);
+            entity.Property(x => x.ErrorCode).HasMaxLength(100);
+            entity.HasIndex(x => new { x.OwnerKey, x.CreatedAtUtc });
+            entity.HasIndex(x => x.ExpiresAtUtc);
         });
 
         modelBuilder.Entity<DataProtectionKeyRecord>(entity =>

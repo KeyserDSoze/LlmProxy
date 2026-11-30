@@ -57,18 +57,38 @@ export type ModalityTestResponse = {
   text: string | null
 }
 
+/** A long request the gateway runs in the background (songs always do): what the Playground shows while it waits. */
+export type BackgroundJob = { id: string; status: string; elapsed_seconds: number; url: string }
+
 /**
  * Playground call for the media endpoints. The body is exactly what the public API takes (JSON, or multipart for audio files);
- * the administrator's session replaces the API key.
+ * the administrator's session replaces the API key. When the gateway answers 202 (a long song) the job is polled and its
+ * result downloaded, so the caller still gets one finished answer; closing the page does not stop the job.
  */
-export async function testModality(path: 'images' | 'speech' | 'songs' | 'transcriptions' | 'embeddings', body: unknown, signal?: AbortSignal): Promise<ModalityTestResponse> {
+export async function testModality(path: 'images' | 'speech' | 'songs' | 'transcriptions' | 'embeddings', body: unknown, signal?: AbortSignal,
+  onJob?: (job: BackgroundJob) => void, pollMilliseconds = (globalThis as { __LLMPROXY_POLL_MS?: number }).__LLMPROXY_POLL_MS ?? 3000): Promise<ModalityTestResponse> {
   const started = performance.now()
   const form = typeof FormData !== 'undefined' && body instanceof FormData
-  const response = await fetch(`/api/admin/testing/${path}`, {
+  let response = await fetch(`/api/admin/testing/${path}`, {
     credentials: 'same-origin', method: 'POST', signal,
     headers: form ? undefined : { 'Content-Type': 'application/json' },
     body: form ? body : JSON.stringify(body)
   })
+  if (response.status === 202) {
+    const job = await response.json() as BackgroundJob
+    onJob?.(job)
+    for (;;) {
+      try { await sleep(pollMilliseconds, signal) } catch (aborted) { void cancelBackgroundJob(job.url); throw aborted }
+      const poll = await fetch(job.url, { credentials: 'same-origin', signal })
+      if (poll.status === 401) throw new Error('AUTH_REQUIRED')
+      if (!poll.ok) throw new Error(describeHttpError(poll.status, poll.headers.get('content-type') ?? '', (await poll.text()).slice(0, 4096)))
+      const state = await poll.json() as BackgroundJob
+      onJob?.(state)
+      if (state.status === 'canceled') throw new Error('The job was canceled.')
+      if (state.status === 'completed' || state.status === 'failed') break
+    }
+    response = await fetch(`${job.url}/result`, { credentials: 'same-origin', signal })
+  }
   if (response.status === 401) throw new Error('AUTH_REQUIRED')
   if (response.status === 403) throw new Error('FORBIDDEN')
   const contentType = response.headers.get('content-type') ?? ''
@@ -82,6 +102,19 @@ export async function testModality(path: 'images' | 'speech' | 'songs' | 'transc
     blob: media ? await response.blob() : null,
     text: media ? null : await response.text()
   }
+}
+
+function sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return }
+    const timer = setTimeout(resolve, milliseconds)
+    signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')) }, { once: true })
+  })
+}
+
+/** Stops a background job (or deletes a finished one with its stored result). */
+export async function cancelBackgroundJob(url: string): Promise<void> {
+  try { await fetch(url, { credentials: 'same-origin', method: 'DELETE' }) } catch { /* best effort */ }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

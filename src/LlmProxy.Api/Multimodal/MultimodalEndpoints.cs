@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LlmProxy.Api.OpenAi;
+using LlmProxy.Api.Http;
 using LlmProxy.Api.Security;
 using LlmProxy.Application.Abstractions;
 using LlmProxy.Application.Governance;
@@ -26,15 +27,16 @@ public static class MultimodalEndpoints
     private const int MaxAudioUploadBytes = 25 * 1024 * 1024;
     private const int MaxFormFields = 24;
 
-    private sealed record Endpoint(string Path, ModelSurface Surface, string Metric, bool Multipart, int TimeoutMinutes, int MaxJsonBytes = MaxJsonBytes);
-    private static readonly Endpoint Image = new("/v1/images/generations", ModelSurface.ImageGeneration, "image_generation", false, 20);
+    /// <param name="JsonKeepAlive">The answer is JSON, so spaces can keep a reverse proxy from cutting a slow request (binary audio cannot).</param>
+    private sealed record Endpoint(string Path, ModelSurface Surface, string Metric, bool Multipart, int TimeoutMinutes, int MaxJsonBytes = MaxJsonBytes, bool JsonKeepAlive = false);
+    private static readonly Endpoint Image = new("/v1/images/generations", ModelSurface.ImageGeneration, "image_generation", false, 20, JsonKeepAlive: true);
     private static readonly Endpoint Speech = new("/v1/audio/speech", ModelSurface.SpeechSynthesis, "audio_speech", false, 10);
     // A song is rendered in one call (minutes on a GPU) and comes back as a binary audio file.
     private static readonly Endpoint Song = new("/v1/audio/songs", ModelSurface.MusicGeneration, "audio_song", false, 30);
-    private static readonly Endpoint Transcription = new("/v1/audio/transcriptions", ModelSurface.AudioTranscription, "audio_transcription", true, 20);
+    private static readonly Endpoint Transcription = new("/v1/audio/transcriptions", ModelSurface.AudioTranscription, "audio_transcription", true, 20, JsonKeepAlive: true);
     // Embedding batches are text only but can be large; vectors come back as JSON (or base64).
-    private static readonly Endpoint Embeddings = new("/v1/embeddings", ModelSurface.Embedding, "embeddings", false, 10, 4 * 1024 * 1024);
-    private static readonly Endpoint Translation = new("/v1/audio/translations", ModelSurface.AudioTranscription, "audio_translation", true, 20);
+    private static readonly Endpoint Embeddings = new("/v1/embeddings", ModelSurface.Embedding, "embeddings", false, 10, 4 * 1024 * 1024, true);
+    private static readonly Endpoint Translation = new("/v1/audio/translations", ModelSurface.AudioTranscription, "audio_translation", true, 20, JsonKeepAlive: true);
 
     public static IEndpointRouteBuilder MapMultimodalEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -300,11 +302,24 @@ public static class MultimodalEndpoints
             // the first upstream could already have generated or billed output.
             attempt = 1;
             var watch = Stopwatch.StartNew();
-            using var upstream = await clients.CreateClient("multimodal")
-                .SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, linked.Token);
+            // Plain-text transcript formats (text, srt, vtt) cannot start with filler: only JSON answers get the keep-alive.
+            var jsonAnswer = endpoint.JsonKeepAlive && (form is null ||
+                !form.TryGetValue("response_format", out var wantedFormat) || wantedFormat.ToString() is "" or "json" or "verbose_json");
+            var keepAlive = new ResponseKeepAlive(context, jsonAnswer ? KeepAliveMode.Json : KeepAliveMode.None,
+                ResponseKeepAliveOptions.From(context.RequestServices.GetRequiredService<IConfiguration>()), stopwatch);
+            using var upstream = await keepAlive.WhileWaitingAsync(() => clients.CreateClient("multimodal")
+                .SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, linked.Token));
             headersMilliseconds = watch.ElapsedMilliseconds;
             status = (int)upstream.StatusCode;
             error = upstream.IsSuccessStatusCode ? null : "upstream_error";
+            if (context.Response.HasStarted)
+            {
+                // The status line left while the model worked: only the body is still ours.
+                await using var late = await upstream.Content.ReadAsStreamAsync(linked.Token);
+                ResponseKeepAlive.MarkContentStarted(context);
+                await late.CopyToAsync(context.Response.Body, linked.Token);
+                return;
+            }
             context.Response.StatusCode = status;
             if (upstream.Content.Headers.ContentType is { } contentType)
                 context.Response.ContentType = contentType.ToString();
@@ -335,16 +350,12 @@ public static class MultimodalEndpoints
         {
             status = 504;
             error = "upstream_timeout";
-            if (!context.Response.HasStarted)
-                await FailAsync(context, status, error, "The multimodal inference request did not complete.");
-            else context.Abort();
+            await FailOrAbortAsync(context, status, error, "The multimodal inference request did not complete.");
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
             status = 502; error = "upstream_unreachable";
-            if (!context.Response.HasStarted)
-                await FailAsync(context, status, error, "The selected runtime could not be reached.");
-            else context.Abort();
+            await FailOrAbortAsync(context, status, error, "The selected runtime could not be reached.");
         }
         finally
         {
@@ -367,6 +378,14 @@ public static class MultimodalEndpoints
                 throw new InvalidDataException("Multipart or JSON request exceeds configured limit.");
             await data.WriteAsync(buffer.AsMemory(0, count), token);
         }
+    }
+
+    /// <summary>A normal error before the status line left; in the body once the keep-alive sent it; a cut connection mid-content.</summary>
+    private static async Task FailOrAbortAsync(HttpContext context, int status, string code, string message)
+    {
+        if (!context.Response.HasStarted) { await FailAsync(context, status, code, message); return; }
+        var json = System.Text.Json.JsonSerializer.Serialize(new { error = new { message, type = "gateway_error", code } });
+        if (!await ResponseKeepAlive.TryWriteCommittedErrorAsync(context, json)) context.Abort();
     }
 
     private static Task FailAsync(HttpContext context, int status, string code, string message)

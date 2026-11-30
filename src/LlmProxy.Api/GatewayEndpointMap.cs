@@ -1,3 +1,4 @@
+using LlmProxy.Api.Jobs;
 using LlmProxy.Api.Admin;
 using LlmProxy.Api.Identity;
 using LlmProxy.Api.Multimodal;
@@ -18,6 +19,7 @@ internal static class GatewayEndpointMap
         endpoints.MapSystemOneEndpoints();
         endpoints.MapSystemOneDefaultAdminEndpoints(entraEnabled);
         endpoints.MapMultimodalEndpoints();
+        endpoints.MapAsyncJobEndpoints();
         endpoints.MapRealtimeEndpoints();
         endpoints.MapIdentitySelfServiceEndpoints(entraEnabled);
         endpoints.MapIdentityAdminEndpoints(entraEnabled);

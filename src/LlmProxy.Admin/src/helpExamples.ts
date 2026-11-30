@@ -99,7 +99,10 @@ export function buildHelpExamples(models: Model[]): Record<HelpTab, HelpExample[
         note: 'Built from the values declared on your published model. context_window is the longest prompt plus answer one request can use; max_output_tokens is the largest answer to ask for. null means it was not declared.' },
       { id: 'prompt-budget', wide: true, title: 'Size a prompt from the declared window', code: promptBudgetSnippet(chat) },
       { id: 'modalities', title: 'Everything on offer, by kind', code: curl('/v1/modalities'),
-        note: 'Not part of the OpenAI API. One call lists every kind (chat, image, speech, music, transcription, embedding, realtime, classifier) with the models running for it; a kind with no running model is listed with an empty list.' }
+        note: 'Not part of the OpenAI API. One call lists every kind (chat, image, speech, music, transcription, embedding, realtime, classifier) with the models running for it; a kind with no running model is listed with an empty list.' },
+      { id: 'long-requests', wide: true, title: 'Long requests: keep-alive and background jobs',
+        code: [json('/v1/chat/completions', body({ model: chat, messages: [{ role: 'user', content: 'Write a long story' }] }), ['Prefer: respond-async, wait=30']), '', '# HTTP/1.1 202 Accepted', '# Location: /v1/jobs/job_4f1c0e...', '', curl('/v1/jobs/job_4f1c0e...'), curl('/v1/jobs/job_4f1c0e.../result')].join('\n'),
+        note: 'A reverse proxy such as Cloudflare Tunnel cuts a connection that stays silent for about 100 seconds. While a model works the gateway keeps the connection alive by itself: a stream gets SSE comment lines (ignored by clients) and a non-streamed JSON answer gets leading spaces (still valid JSON), starting after 15 and 60 seconds; if the model then fails, the error arrives in the body because the 200 was already sent. For requests that take minutes, send Prefer: respond-async (not with stream): the gateway answers 202 with a job, wait=N (up to 55) answers directly when it is quicker. Works on chat, responses, images, speech, transcriptions and embeddings; songs always run as jobs. Plain-text transcript formats (text, srt, vtt) and binary audio cannot carry filler: use a job.' }
     ],
     text: [
       { id: 'chat-stream', title: 'Chat Completions (streaming)',
@@ -131,15 +134,15 @@ export function buildHelpExamples(models: Model[]): Record<HelpTab, HelpExample[
         note: 'Same upload as transcription; the text comes back translated.' }
     ],
     music: [
-      { id: 'song', title: 'Generate a song',
-        code: json('/v1/audio/songs', body({ model: music, title: 'Evening Tide', style: 'warm acoustic pop, 90 BPM, soft female vocal', lyrics: '[Verse]\nThe lights come on along the shore\n[Chorus]\nCarry me home on the evening tide', duration: 60, language: 'en', response_format: 'mp3' })) + ' \\\n  --output song.mp3',
-        note: 'Not part of the OpenAI API. style is required; lyrics is optional (leave it out for an instrumental); title names the download and is written into the file. The answer is the audio itself with Content-Type and Content-Disposition set, not JSON.' },
+      { id: 'song', title: 'Generate a song (a background job)',
+        code: json('/v1/audio/songs', body({ model: music, title: 'Evening Tide', style: 'warm acoustic pop, 90 BPM, soft female vocal', lyrics: '[Verse]\nThe lights come on along the shore\n[Chorus]\nCarry me home on the evening tide', duration: 60, language: 'en', response_format: 'mp3' })),
+        note: 'Not part of the OpenAI API. style is required; lyrics is optional (leave it out for an instrumental); title names the download and is written into the file. A song takes minutes, so the gateway answers 202 Accepted with a job (Location: /v1/jobs/job_...) instead of holding the connection. A very short song may still come back as the audio directly: check the status code.' },
+      { id: 'song-poll', title: 'Follow the job and download the song',
+        code: [curl('/v1/jobs/$JOB_ID'), '', curl('/v1/jobs/$JOB_ID/result', ['  --output song.mp3']), '', curl('/v1/jobs/$JOB_ID', ['  -X DELETE'])].join('\n'),
+        note: 'The job says running, completed, failed or canceled and how many seconds it has run (there is no percentage). /result returns the audio itself with Content-Type and Content-Disposition (and X-Audio-Duration, X-Audio-Seed). DELETE cancels a running job or removes a finished one. Only the key that asked can see the job; results are kept encrypted for 24 hours.' },
       { id: 'song-instrumental', title: 'Instrumental with options',
-        code: json('/v1/audio/songs', body({ model: music, style: 'lo-fi hip hop, mellow piano, vinyl crackle', duration: 120, bpm: 78, key: 'A minor', seed: 42, response_format: 'wav' })) + ' \\\n  --output beat.wav',
-        note: 'duration is 10 to 600 seconds. bpm, key and seed are optional: the same seed with the same brief gives a repeatable result. response_format: mp3 (default), wav, flac or opus.' },
-      { id: 'song-time', wide: true, title: 'A song takes minutes',
-        code: ['# The gateway answers when the song is finished: allow a long client timeout.', 'curl --max-time 1800 -X POST "$BASE_URL/v1/audio/songs" ...'].join('\n'),
-        note: 'The request is held open while the GPU renders the song, up to 30 minutes at the gateway. Through Cloudflare Tunnel a response that takes more than about 100 seconds is cut with HTTP 524: keep songs short there or call the gateway directly.' }
+        code: json('/v1/audio/songs', body({ model: music, style: 'lo-fi hip hop, mellow piano, vinyl crackle', duration: 120, bpm: 78, key: 'A minor', seed: 42, response_format: 'wav' }), ['Prefer: respond-async, wait=30']),
+        note: 'duration is 10 to 600 seconds. bpm, key and seed are optional: the same seed with the same brief gives a repeatable result. response_format: mp3 (default), wav, flac or opus. wait=30 holds the connection up to 30 seconds so a quick answer (or an immediate error) comes back directly.' }
     ],
     embeddings: [
       { id: 'embeddings', title: 'Embeddings', code: json('/v1/embeddings', body({ model: embedding, input: ['first text', 'second text'] })),
