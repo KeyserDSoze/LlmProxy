@@ -41,6 +41,7 @@ public sealed class GpuRuntimeSafetyTests
     [InlineData("sglang", true)]
     [InlineData("airllm", true)]
     [InlineData("diffusers", true)]
+    [InlineData("acestep", true)]
     [InlineData("llama.cpp", true)]
     [InlineData("faster-whisper", false)]
     [InlineData("laya", false)]

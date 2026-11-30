@@ -311,6 +311,7 @@ jobs:
             cp -R distribution/laya-runtime "$STAGE/laya-runtime"
             cp -R distribution/kokoro-runtime "$STAGE/kokoro-runtime"
             cp -R distribution/diffusers-runtime "$STAGE/diffusers-runtime"
+            cp -R distribution/acestep-runtime "$STAGE/acestep-runtime"
             chmod 0755 "$STAGE/LlmProxy.NodeAgent" "$STAGE/install-node-agent.sh" "$STAGE/update-node-agent.sh" "$STAGE/prepare-node-host.sh"
             if [[ "$RID" == linux-x64 ]]; then
               # A correctly tagged tarball is NOT sufficient: historically the

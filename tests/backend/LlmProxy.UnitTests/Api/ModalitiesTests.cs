@@ -18,7 +18,7 @@ public sealed class ModalitiesTests
     {
         var data = Build().GetProperty("data").EnumerateArray().ToArray();
 
-        Assert.Equal(["chat", "image", "speech", "transcription", "embedding", "realtime", "classifier"],
+        Assert.Equal(["chat", "image", "speech", "music", "transcription", "embedding", "realtime", "classifier"],
             data.Select(item => item.GetProperty("type").GetString()));
         Assert.All(data, item =>
         {
@@ -41,6 +41,7 @@ public sealed class ModalitiesTests
         Assert.Equal(["laya"], data["classifier"]);
         Assert.Equal(["bge"], data["embedding"]);
         Assert.Empty(data["speech"]);
+        Assert.Empty(data["music"]);
     }
 
     [Fact]

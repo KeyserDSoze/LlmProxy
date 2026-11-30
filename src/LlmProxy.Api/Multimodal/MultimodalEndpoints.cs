@@ -29,6 +29,8 @@ public static class MultimodalEndpoints
     private sealed record Endpoint(string Path, ModelSurface Surface, string Metric, bool Multipart, int TimeoutMinutes, int MaxJsonBytes = MaxJsonBytes);
     private static readonly Endpoint Image = new("/v1/images/generations", ModelSurface.ImageGeneration, "image_generation", false, 20);
     private static readonly Endpoint Speech = new("/v1/audio/speech", ModelSurface.SpeechSynthesis, "audio_speech", false, 10);
+    // A song is rendered in one call (minutes on a GPU) and comes back as a binary audio file.
+    private static readonly Endpoint Song = new("/v1/audio/songs", ModelSurface.MusicGeneration, "audio_song", false, 30);
     private static readonly Endpoint Transcription = new("/v1/audio/transcriptions", ModelSurface.AudioTranscription, "audio_transcription", true, 20);
     // Embedding batches are text only but can be large; vectors come back as JSON (or base64).
     private static readonly Endpoint Embeddings = new("/v1/embeddings", ModelSurface.Embedding, "embeddings", false, 10, 4 * 1024 * 1024);
@@ -44,6 +46,10 @@ public static class MultimodalEndpoints
             IRequestCapacityGate capacity, RequestRateLimiter limiter, IRequestMetricsSink metrics,
             IHttpClientFactory clients, UpstreamCredentialProtector credentials) =>
             ForwardAsync(context, Speech, routing, capacity, limiter, metrics, clients, credentials));
+        endpoints.MapPost(Song.Path, (HttpContext context, RoutingService routing,
+            IRequestCapacityGate capacity, RequestRateLimiter limiter, IRequestMetricsSink metrics,
+            IHttpClientFactory clients, UpstreamCredentialProtector credentials) =>
+            ForwardAsync(context, Song, routing, capacity, limiter, metrics, clients, credentials));
         endpoints.MapPost(Transcription.Path, (HttpContext context, RoutingService routing,
             IRequestCapacityGate capacity, RequestRateLimiter limiter, IRequestMetricsSink metrics,
             IHttpClientFactory clients, UpstreamCredentialProtector credentials) =>
@@ -74,6 +80,10 @@ public static class MultimodalEndpoints
             IRequestCapacityGate capacity, RequestRateLimiter limiter, IRequestMetricsSink metrics,
             IHttpClientFactory clients, UpstreamCredentialProtector credentials) =>
             ForwardAsync(context, Speech, routing, capacity, limiter, metrics, clients, credentials));
+        group.MapPost("/songs", (HttpContext context, RoutingService routing,
+            IRequestCapacityGate capacity, RequestRateLimiter limiter, IRequestMetricsSink metrics,
+            IHttpClientFactory clients, UpstreamCredentialProtector credentials) =>
+            ForwardAsync(context, Song, routing, capacity, limiter, metrics, clients, credentials));
         group.MapPost("/transcriptions", (HttpContext context, RoutingService routing,
             IRequestCapacityGate capacity, RequestRateLimiter limiter, IRequestMetricsSink metrics,
             IHttpClientFactory clients, UpstreamCredentialProtector credentials) =>
@@ -173,6 +183,12 @@ public static class MultimodalEndpoints
                 {
                     status = 400; error = "invalid_prompt";
                     await FailAsync(context, status, error, "A non-empty prompt is required.");
+                    return;
+                }
+                if (endpoint == Song && SongRequest.Validate(json) is { } songProblem)
+                {
+                    status = 400; error = "invalid_song_request";
+                    await FailAsync(context, status, error, songProblem);
                     return;
                 }
                 if (endpoint == Embeddings && !EmbeddingInput.IsValid(json["input"], out var embeddingProblem))
@@ -294,6 +310,9 @@ public static class MultimodalEndpoints
                 context.Response.ContentType = contentType.ToString();
             if (upstream.Content.Headers.ContentDisposition is { } contentDisposition)
                 context.Response.Headers.ContentDisposition = contentDisposition.ToString();
+            foreach (var audioHeader in new[] { "X-Audio-Format", "X-Audio-Duration", "X-Audio-Seed" })
+                if (upstream.Headers.TryGetValues(audioHeader, out var audioValue))
+                    context.Response.Headers[audioHeader] = string.Join(", ", audioValue);
             if (upstream.Headers.TryGetValues("Cache-Control", out var cache))
                 context.Response.Headers.CacheControl = string.Join(", ", cache);
             stream = context.Response.ContentType?.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase) == true;

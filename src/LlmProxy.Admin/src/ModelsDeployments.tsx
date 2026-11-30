@@ -6,18 +6,18 @@ import type { Deployment, Model, Node } from './types'
 import PublicationEditor, { runtimeStatusKey, type PublicationRuntime } from './PublicationEditor'
 import { useT } from './uiPreferences'
 
-type Surface = 'OpenAi' | 'SystemOne' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Embedding' | 'Realtime'
+type Surface = 'OpenAi' | 'SystemOne' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Embedding' | 'Realtime' | 'MusicGeneration'
 
 const surfaceBadge: Record<Surface, string> = {
-  OpenAi: 'CHAT', SystemOne: 'SYSTEM ONE', ImageGeneration: 'IMAGE', SpeechSynthesis: 'TTS', AudioTranscription: 'STT', Embedding: 'EMBEDDING', Realtime: 'VOICE'
+  OpenAi: 'CHAT', SystemOne: 'SYSTEM ONE', ImageGeneration: 'IMAGE', SpeechSynthesis: 'TTS', AudioTranscription: 'STT', Embedding: 'EMBEDDING', Realtime: 'VOICE', MusicGeneration: 'MUSIC'
 }
 const surfaceFlow: Record<Surface, string> = {
   OpenAi: '', SystemOne: 'typed classifier', ImageGeneration: 'text → image', SpeechSynthesis: 'text → audio',
-  AudioTranscription: 'audio → text', Embedding: 'text → vectors', Realtime: 'audio ⇄ audio (WebSocket)'
+  AudioTranscription: 'audio → text', Embedding: 'text → vectors', Realtime: 'audio ⇄ audio (WebSocket)', MusicGeneration: 'lyrics + style → song'
 }
 const surfaceEndpoint: Record<Surface, string> = {
   OpenAi: '/v1/chat/completions', SystemOne: '/v1/systemone', ImageGeneration: '/v1/images/generations', SpeechSynthesis: '/v1/audio/speech',
-  AudioTranscription: '/v1/audio/transcriptions', Embedding: '/v1/embeddings', Realtime: '/v1/realtime'
+  AudioTranscription: '/v1/audio/transcriptions', Embedding: '/v1/embeddings', Realtime: '/v1/realtime', MusicGeneration: '/v1/audio/songs'
 }
 
 /** `kind` limits the page to one workspace (text, images, voice, embeddings...) and preselects it when publishing. */
@@ -87,7 +87,7 @@ export default function ModelsDeployments({ models: allModels, deployments: allD
         surface
       })
       setPublicName(''); setProviderModelName(''); setSurface(scope ?? 'OpenAi'); setPublishOpen(false)
-      setMessage(`${surface === 'SystemOne' ? 'System One' : surface === 'ImageGeneration' ? 'Image' : surface === 'SpeechSynthesis' ? 'TTS' : surface === 'AudioTranscription' ? 'STT' : 'OpenAI Chat'} logical model published.`)
+      setMessage(`${surface === 'SystemOne' ? 'System One' : surface === 'ImageGeneration' ? 'Image' : surface === 'SpeechSynthesis' ? 'TTS' : surface === 'MusicGeneration' ? 'Music' : surface === 'AudioTranscription' ? 'STT' : 'OpenAI Chat'} logical model published.`)
       await refresh()
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
     finally { setBusy(null) }
@@ -193,7 +193,7 @@ export default function ModelsDeployments({ models: allModels, deployments: allD
     </Modal>
     <Modal open={publishOpen} title={t('publishing.external')} description="Advanced: register a runtime not installed by this gateway." onClose={() => setPublishOpen(false)}>
       <form className="formPanel" onSubmit={publish}>
-        <label>Surface<select aria-label="Model surface" disabled={!!scope} value={surface} onChange={event => setSurface(event.target.value as Surface)}><option value="OpenAi">OpenAI · chat/responses</option><option value="SystemOne">System One · classifier</option><option value="ImageGeneration">Images · /v1/images/generations</option><option value="SpeechSynthesis">Text to speech · /v1/audio/speech</option><option value="AudioTranscription">Speech to text · /v1/audio/transcriptions</option><option value="Embedding">Embeddings · /v1/embeddings</option><option value="Realtime">Voice (streaming) · /v1/realtime</option></select></label>
+        <label>Surface<select aria-label="Model surface" disabled={!!scope} value={surface} onChange={event => setSurface(event.target.value as Surface)}><option value="OpenAi">OpenAI · chat/responses</option><option value="SystemOne">System One · classifier</option><option value="ImageGeneration">Images · /v1/images/generations</option><option value="SpeechSynthesis">Text to speech · /v1/audio/speech</option><option value="MusicGeneration">Music · /v1/audio/songs</option><option value="AudioTranscription">Speech to text · /v1/audio/transcriptions</option><option value="Embedding">Embeddings · /v1/embeddings</option><option value="Realtime">Voice (streaming) · /v1/realtime</option></select></label>
         <label>Logical name<input value={publicName} onChange={event => setPublicName(event.target.value)} required placeholder={surface === 'SystemOne' ? 'systemone-laya' : 'agic-code-fast'} /></label>
         <label>Provider / runtime model name<input value={providerModelName} onChange={event => setProviderModelName(event.target.value)} required placeholder={surface === 'SystemOne' ? 'convaiinnovations/laya' : 'Qwen/...'} /></label>
         {surface === 'SystemOne' && <p><a href="/admin/models?kind=SystemOne&panel=setup">Recommended: use the guided System One setup to publish and connect the classifier together →</a></p>}

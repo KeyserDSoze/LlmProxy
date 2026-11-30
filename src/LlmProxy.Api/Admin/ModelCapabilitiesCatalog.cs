@@ -85,13 +85,14 @@ public static class ModelCapabilitiesCatalog
                 ? "https://huggingface.co/" + name
                 : null;
 
-        if (serving is "laya" or "kokoro" or "diffusers")
+        if (serving is "laya" or "kokoro" or "diffusers" or "acestep")
         {
             var unsupported = new Feature("unsupported", "unsupported",
                 "This typed inference runtime does not serve OpenAI Chat, vision, tools or reasoning.");
             var note = serving switch {
                 "laya" => "Typed POST /v1/systemone classifier; CPU English profile, with explicit logical model routing.",
                 "kokoro" => "OpenAI-compatible POST /v1/audio/speech; English af_heart voice and WAV output only.",
+                "acestep" => "POST /v1/audio/songs; lyrics (or an instrumental) plus a style become one audio file, 10 to 600 seconds, on NVIDIA CUDA.",
                 _ => "OpenAI-compatible POST /v1/images/generations; b64_json PNG only, n=1 and 512/768/1024 square sizes on NVIDIA CUDA."
             };
             return new Profile(name, serving, "Curated experimental " + serving + " adapter",

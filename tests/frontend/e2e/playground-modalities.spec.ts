@@ -5,6 +5,7 @@ const png = '\x89PNG\r\n'
 const kinds = [
   { surface: 'ImageGeneration', name: 'ssd-demo' },
   { surface: 'SpeechSynthesis', name: 'kokoro-demo' },
+  { surface: 'MusicGeneration', name: 'studio-demo' },
   { surface: 'AudioTranscription', name: 'whisper-demo' },
   { surface: 'Embedding', name: 'bge-demo' },
   { surface: 'Embedding', name: 'bge-stopped', running: false }
@@ -25,7 +26,7 @@ test('every kind of model has a Playground tab that offers only its own running 
   await page.goto('/admin/playground')
 
   const tabs = page.getByRole('tablist')
-  for (const name of ['Model chat', 'Images', 'Text to speech', 'Speech to text', 'Embeddings', 'System One classifier'])
+  for (const name of ['Model chat', 'Images', 'Text to speech', 'Music', 'Speech to text', 'Embeddings', 'System One classifier'])
     await expect(tabs.getByRole('tab', { name: new RegExp(name) })).toBeVisible()
 
   await tabs.getByRole('tab', { name: /Embeddings/ }).click()
@@ -64,6 +65,28 @@ test('text to speech returns a player', async ({ page }) => {
 
   await expect(page.getByLabel('Generated speech')).toBeVisible()
   expect(body).toMatchObject({ model: 'kokoro-demo', voice: 'af_heart', response_format: 'wav' })
+})
+
+test('song generation sends the brief and returns a player', async ({ page }) => {
+  await install(page)
+  let body: Record<string, unknown> | null = null
+  await page.route('**/api/admin/testing/songs', route => {
+    body = route.request().postDataJSON()
+    return route.fulfill({ contentType: 'audio/mpeg', headers: { 'x-llmproxy-request-id': 'req-song-1' }, body: Buffer.from('ID3....') })
+  })
+  await page.goto('/admin/playground?tab=music')
+  await expect(page.getByLabel('Active music model').locator('option')).toHaveText(['studio-demo'])
+  await page.getByLabel('Song title').fill('Notte di Salsedine')
+  await page.getByLabel('Song style').fill('deep house, 124 BPM')
+  await page.getByLabel('Song lyrics').fill('')
+  await page.getByLabel('Song duration').fill('45')
+  await page.getByLabel('Song format').selectOption('wav')
+  await page.getByRole('button', { name: 'Run music test' }).click()
+
+  await expect(page.getByLabel('Generated song')).toBeVisible()
+  await expect(page.getByText('req-song-1')).toBeVisible()
+  expect(body).toMatchObject({ model: 'studio-demo', title: 'Notte di Salsedine', style: 'deep house, 124 BPM', duration: 45, response_format: 'wav' })
+  expect(body).not.toHaveProperty('lyrics')
 })
 
 test('speech to text uploads the file and shows the transcript', async ({ page }) => {

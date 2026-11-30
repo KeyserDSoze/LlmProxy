@@ -129,7 +129,7 @@ public static class NodeModelManagementEndpoints
             HuggingFaceRepositoryInspector inspector, CancellationToken token) =>
         {
             if (string.IsNullOrWhiteSpace(providerModelName) || providerModelName.Length > 400 ||
-                runtime is not ("vllm" or "sglang" or "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers") ||
+                runtime is not ("vllm" or "sglang" or "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep") ||
                 maxModelLen is < 256 or > 10_000_000 || maxOutputTokens is < 1 or > 4096)
                 return Results.BadRequest(new { error = "invalid_capability_lookup" });
             var reference = HuggingFaceRepositoryReference.Parse(providerModelName);
@@ -410,7 +410,7 @@ public static class NodeModelManagementEndpoints
             var descriptor = ResolveDescriptor(catalogId, request);
             if (request.StartAfterInstall && catalogId == "custom")
                 return Results.BadRequest(new { error = "custom_autostart_not_supported" });
-            if (descriptor?.Runtime is "laya" or "kokoro" or "diffusers" &&
+            if (descriptor?.Runtime is "laya" or "kokoro" or "diffusers" or "acestep" &&
                 (request.MaxModelLen is not null || request.MaxOutputTokens is not null ||
                  request.KvCacheDtype is not null || request.CpuOffloadGiB is not null ||
                  request.ExtraArguments is { Count: > 0 } ||
@@ -466,7 +466,7 @@ public static class NodeModelManagementEndpoints
                     descriptor.Id,
                     descriptor.ProviderModelName,
                     request.Port,
-                    runtime is "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" ? 1 : (request.TensorParallelSize ?? Math.Max(1, compatibility.SuggestedTensorParallelSize)),
+                    runtime is "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep" ? 1 : (request.TensorParallelSize ?? Math.Max(1, compatibility.SuggestedTensorParallelSize)),
                     LaunchArguments(descriptor, request),
                     runtime,
                     request.MaxNumSeqs,
@@ -500,7 +500,7 @@ public static class NodeModelManagementEndpoints
             var descriptor = ResolveDescriptor(catalogId, request);
             if (request.StartAfterInstall && catalogId == "custom")
                 return Results.BadRequest(new { error = "custom_autostart_not_supported" });
-            if (descriptor?.Runtime is "laya" or "kokoro" or "diffusers" &&
+            if (descriptor?.Runtime is "laya" or "kokoro" or "diffusers" or "acestep" &&
                 (request.MaxModelLen is not null || request.MaxOutputTokens is not null ||
                  request.KvCacheDtype is not null || request.CpuOffloadGiB is not null ||
                  request.ExtraArguments is { Count: > 0 } ||
@@ -547,7 +547,7 @@ public static class NodeModelManagementEndpoints
                 if (!request.Force && compatibility.Status == "insufficient")
                     return Results.BadRequest(new { error = "hardware_insufficient", compatibility });
                 var payload = new AgentInstallRequest(descriptor.Id, descriptor.ProviderModelName,
-                    request.Port, runtime is "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" ? 1 : (request.TensorParallelSize ?? Math.Max(1, compatibility.SuggestedTensorParallelSize)),
+                    request.Port, runtime is "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep" ? 1 : (request.TensorParallelSize ?? Math.Max(1, compatibility.SuggestedTensorParallelSize)),
                     LaunchArguments(descriptor, request), runtime, request.MaxNumSeqs, request.MaxModelLen,
                     runtime == "vllm" ? request.KvCacheDtype : null,
                     runtime == "vllm" ? request.CpuOffloadGiB : null, request.PublicName, request.GpuDevices, request.MaxOutputTokens,
@@ -1481,9 +1481,9 @@ public static class NodeModelManagementEndpoints
     private static string? ResolveRuntime(DeployableModelDescriptor descriptor, string? requested)
     {
         var runtime = string.IsNullOrWhiteSpace(requested) ? descriptor.Runtime : requested.Trim();
-        if (descriptor.Runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers")
+        if (descriptor.Runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep")
             return runtime == descriptor.Runtime ? runtime : null;
-        if (runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers") return null;
+        if (runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep") return null;
         if (runtime == "llama.cpp")
             return descriptor.Runtime == "llama.cpp" ? runtime : null;
         if (runtime is "vllm" or "sglang" or "airllm")

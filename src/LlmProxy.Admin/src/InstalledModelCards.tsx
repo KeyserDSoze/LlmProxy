@@ -10,7 +10,7 @@ import type { AdminOperation, FamilyProfileInfo, ManagedInstallation, ModelRevis
 
 export type InstalledAction = 'start' | 'activate' | 'stop' | 'forceStop' | 'remove'
 
-const typedRuntimes = ['faster-whisper', 'laya', 'kokoro', 'diffusers']
+const typedRuntimes = ['faster-whisper', 'laya', 'kokoro', 'diffusers', 'acestep']
 
 type CardState = { tone: 'success' | 'neutral' | 'info' | 'danger'; label: TranslationKey }
 
@@ -197,7 +197,8 @@ function PropertyChip({ on, label }: { on: boolean; label: string }) {
 function typedRuntimeSummary(runtime?: string) {
   return runtime === 'faster-whisper' ? 'Audio input ≤25 MiB' :
     runtime === 'laya' ? 'Typed English classifier' :
-    runtime === 'kokoro' ? 'English voice af_heart · WAV' : 'NVIDIA PNG · 512–1024'
+    runtime === 'kokoro' ? 'English voice af_heart · WAV' :
+    runtime === 'acestep' ? 'Song 10–600 s · mp3, wav, flac, opus' : 'NVIDIA PNG · 512–1024'
 }
 
 function shellQuote(value: string) { return "'" + value.replace(/'/g, "'\\''") + "'" }
@@ -209,6 +210,7 @@ export function managedPublicEndpoint(runtime: string | undefined, model: string
     case 'laya': return '/v1/systemone/' + encodeURIComponent(model)
     case 'kokoro': return '/v1/audio/speech'
     case 'diffusers': return '/v1/images/generations'
+    case 'acestep': return '/v1/audio/songs'
     case 'faster-whisper': return '/v1/audio/transcriptions'
     default: return '/v1/chat/completions'
   }
@@ -233,6 +235,9 @@ export function managedCurlExample(runtime: string | undefined, model: string, o
     case 'kokoro':
       return json({ model, input: 'Hello from LLMProxy.', voice: 'af_heart',
         response_format: 'wav' }) + ' --output speech.wav'
+    case 'acestep':
+      return json({ model, title: 'Evening Tide', style: 'warm acoustic pop, 90 BPM, female vocal',
+        lyrics: '[Verse]\nThe lights come on along the shore', duration: 60, response_format: 'mp3' }) + ' --output song.mp3'
     case 'diffusers':
       return json({ model, prompt: 'A lighthouse on a hill at sunset',
         size: '512x512', n: 1, response_format: 'b64_json' })

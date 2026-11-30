@@ -14,7 +14,7 @@ public static class ModelDetails
         DefaultIgnoreCondition = JsonIgnoreCondition.Never
     };
 
-    /// <summary>The kind of model as clients filter it: <c>chat</c>, <c>embedding</c>, <c>image</c>, <c>speech</c>, <c>transcription</c>, <c>realtime</c>.</summary>
+    /// <summary>The kind of model as clients filter it: <c>chat</c>, <c>embedding</c>, <c>image</c>, <c>speech</c>, <c>music</c>, <c>transcription</c>, <c>realtime</c>.</summary>
     public static string TypeOf(ModelSurface surface) => surface switch
     {
         ModelSurface.OpenAi => "chat",
@@ -23,6 +23,7 @@ public static class ModelDetails
         ModelSurface.SpeechSynthesis => "speech",
         ModelSurface.AudioTranscription => "transcription",
         ModelSurface.Realtime => "realtime",
+        ModelSurface.MusicGeneration => "music",
         _ => "classifier"
     };
 
@@ -40,6 +41,7 @@ public static class ModelDetails
         {
             ModelSurface.ImageGeneration => new[] { "image" },
             ModelSurface.SpeechSynthesis => new[] { "audio" },
+            ModelSurface.MusicGeneration => new[] { "audio" },
             ModelSurface.Embedding => new[] { "embedding" },
             ModelSurface.Realtime => new[] { "audio", "text" },
             _ => new[] { "text" }
@@ -49,6 +51,7 @@ public static class ModelDetails
             ModelSurface.OpenAi => new[] { "/v1/chat/completions", "/v1/responses" },
             ModelSurface.ImageGeneration => new[] { "/v1/images/generations" },
             ModelSurface.SpeechSynthesis => new[] { "/v1/audio/speech" },
+            ModelSurface.MusicGeneration => new[] { "/v1/audio/songs" },
             ModelSurface.AudioTranscription => new[] { "/v1/audio/transcriptions", "/v1/audio/translations" },
             ModelSurface.Embedding => new[] { "/v1/embeddings" },
             ModelSurface.Realtime => new[] { "/v1/realtime" },
@@ -81,7 +84,7 @@ public static class ModelDetails
 
     private static readonly ModelSurface[] Order =
     [
-        ModelSurface.OpenAi, ModelSurface.ImageGeneration, ModelSurface.SpeechSynthesis, ModelSurface.AudioTranscription,
+        ModelSurface.OpenAi, ModelSurface.ImageGeneration, ModelSurface.SpeechSynthesis, ModelSurface.MusicGeneration, ModelSurface.AudioTranscription,
         ModelSurface.Embedding, ModelSurface.Realtime, ModelSurface.SystemOne
     ];
 

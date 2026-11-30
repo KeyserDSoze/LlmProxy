@@ -2,13 +2,14 @@ import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { testModality, type ModalityTestResponse } from './api'
 import type { Model } from './types'
 
-export type PlaygroundModality = 'image' | 'speech' | 'transcription' | 'embedding'
+export type PlaygroundModality = 'image' | 'speech' | 'music' | 'transcription' | 'embedding'
 
 type Spec = { title: string; endpoint: string; surface: string; noun: string }
 
 const specs: Record<PlaygroundModality, Spec> = {
   image: { title: 'Image generation test', endpoint: 'POST /v1/images/generations', surface: 'ImageGeneration', noun: 'image' },
   speech: { title: 'Text to speech test', endpoint: 'POST /v1/audio/speech', surface: 'SpeechSynthesis', noun: 'speech' },
+  music: { title: 'Song generation test', endpoint: 'POST /v1/audio/songs', surface: 'MusicGeneration', noun: 'music' },
   transcription: { title: 'Speech to text test', endpoint: 'POST /v1/audio/transcriptions', surface: 'AudioTranscription', noun: 'transcription' },
   embedding: { title: 'Embeddings test', endpoint: 'POST /v1/embeddings', surface: 'Embedding', noun: 'embedding' }
 }
@@ -24,6 +25,11 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
   const [speechText, setSpeechText] = useState('Hello from LlmProxy. This is a speech test.')
   const [voice, setVoice] = useState('af_heart')
   const [format, setFormat] = useState('wav')
+  const [songTitle, setSongTitle] = useState('Evening Tide')
+  const [songStyle, setSongStyle] = useState('warm acoustic pop, 90 BPM, soft female vocal')
+  const [songLyrics, setSongLyrics] = useState('[Verse]\nThe lights come on along the shore\n[Chorus]\nCarry me home on the evening tide')
+  const [songDuration, setSongDuration] = useState(30)
+  const [songFormat, setSongFormat] = useState('mp3')
   const [file, setFile] = useState<File | null>(null)
   const [language, setLanguage] = useState('')
   const [inputs, setInputs] = useState('LlmProxy routes requests to local models.\nA second sentence to embed.')
@@ -54,6 +60,11 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
         setShown({ summary, imageUrl, lines: [] })
       } else if (modality === 'speech') {
         const summary = await testModality('speech', { model, input: speechText, voice, response_format: format })
+        setShown({ summary, audioUrl: summary.blob ? URL.createObjectURL(summary.blob) : undefined,
+          lines: summary.blob ? [`${summary.contentType || 'audio'} · ${(summary.blob.size / 1024).toFixed(1)} KiB`] : [summary.text ?? ''] })
+      } else if (modality === 'music') {
+        const summary = await testModality('songs', { model, title: songTitle.trim() || undefined, style: songStyle, lyrics: songLyrics.trim() || undefined,
+          duration: songDuration, response_format: songFormat })
         setShown({ summary, audioUrl: summary.blob ? URL.createObjectURL(summary.blob) : undefined,
           lines: summary.blob ? [`${summary.contentType || 'audio'} · ${(summary.blob.size / 1024).toFixed(1)} KiB`] : [summary.text ?? ''] })
       } else if (modality === 'transcription') {
@@ -101,6 +112,14 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
           <label>Format<select aria-label="Audio format" value={format} onChange={event => setFormat(event.target.value)}>
             {['wav', 'mp3'].map(value => <option key={value}>{value}</option>)}</select></label>
         </>}
+        {modality === 'music' && <>
+          <label>Title (optional)<input aria-label="Song title" value={songTitle} maxLength={200} onChange={event => setSongTitle(event.target.value)} /></label>
+          <label>Style<textarea aria-label="Song style" value={songStyle} onChange={event => setSongStyle(event.target.value)} rows={2} maxLength={2000} required /></label>
+          <label>Lyrics (empty for an instrumental)<textarea aria-label="Song lyrics" value={songLyrics} onChange={event => setSongLyrics(event.target.value)} rows={6} maxLength={10000} /></label>
+          <label>Duration (seconds)<input aria-label="Song duration" type="number" min={10} max={600} value={songDuration} onChange={event => setSongDuration(Number(event.target.value))} required /></label>
+          <label>Format<select aria-label="Song format" value={songFormat} onChange={event => setSongFormat(event.target.value)}>
+            {['mp3', 'wav', 'flac', 'opus'].map(value => <option key={value}>{value}</option>)}</select></label>
+        </>}
         {modality === 'transcription' && <>
           <label>Audio file<input aria-label="Audio file" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm" onChange={event => setFile(event.target.files?.[0] ?? null)} required /></label>
           <label>Language (optional)<input aria-label="Language" value={language} placeholder="en" onChange={event => setLanguage(event.target.value)} /></label>
@@ -118,7 +137,7 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
       {shown && <div className="stack" role="status">
         <p><strong>HTTP {shown.summary.status}</strong> · {shown.summary.latencyMilliseconds} ms{shown.summary.requestId ? <> · <span className="mono">{shown.summary.requestId}</span></> : null}</p>
         {shown.imageUrl && <img alt="Generated image" src={shown.imageUrl} style={{ maxWidth: '100%', borderRadius: 8 }} />}
-        {shown.audioUrl && <audio controls src={shown.audioUrl} aria-label="Generated speech" />}
+        {shown.audioUrl && <audio controls src={shown.audioUrl} aria-label={modality === 'music' ? 'Generated song' : 'Generated speech'} />}
         {shown.lines.map((line, index) => <p key={index} className="mono" style={{ whiteSpace: 'pre-wrap' }}>{line}</p>)}
       </div>}
     </section>

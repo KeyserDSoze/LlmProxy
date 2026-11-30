@@ -53,7 +53,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
   const [forceHardwareAcknowledged, setForceHardwareAcknowledged] = useState(false)
   const [capabilityDetails, setCapabilityDetails] = useState<{ title: string; profile: ModelCapabilityProfile; logicalModel?: string } | null>(null)
   const [installCapabilities, setInstallCapabilities] = useState<ModelCapabilityProfile | null>(null)
-  const [runtimeChoice, setRuntimeChoice] = useState<'vllm' | 'sglang' | 'llama.cpp' | 'airllm' | 'faster-whisper' | 'laya' | 'kokoro' | 'diffusers'>('vllm')
+  const [runtimeChoice, setRuntimeChoice] = useState<'vllm' | 'sglang' | 'llama.cpp' | 'airllm' | 'faster-whisper' | 'laya' | 'kokoro' | 'diffusers' | 'acestep'>('vllm')
   const [tensorParallelSize, setTensorParallelSize] = useState(1)
   const [gpuDevices, setGpuDevices] = useState('')
   const [extraArgumentsText, setExtraArgumentsText] = useState('')
@@ -106,7 +106,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
       .map(deployment => ({ deployment, nodeName: nodes.find(node => node.id === deployment.nodeId)?.name ?? deployment.nodeId }))
     : []
   const fixedMediaRuntime = runtimeChoice === 'faster-whisper' || runtimeChoice === 'laya' ||
-    runtimeChoice === 'kokoro' || runtimeChoice === 'diffusers'
+    runtimeChoice === 'kokoro' || runtimeChoice === 'diffusers' || runtimeChoice === 'acestep'
   const cpuMediaRuntime = runtimeChoice === 'faster-whisper' || runtimeChoice === 'laya' || runtimeChoice === 'kokoro'
   const requiresHardwareOverride = installCatalogEntry?.compatibility.status === 'insufficient'
   useEffect(() => { setForceHardwareAcknowledged(false) }, [installCatalogId, nodeId])
@@ -513,7 +513,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
         port: installPort ? Number(installPort) : null,
         runtime: runtimeChoice,
         tensorParallelSize: runtimeChoice === 'llama.cpp' || runtimeChoice === 'airllm' || fixedMediaRuntime ? 1 : tensorParallelSize,
-        gpuDevices: cpuMediaRuntime ? null : runtimeChoice === 'diffusers' ? (gpuDevices.trim() || '0') : gpuDevices.trim() || null,
+        gpuDevices: cpuMediaRuntime ? null : runtimeChoice === 'diffusers' || runtimeChoice === 'acestep' ? (gpuDevices.trim() || '0') : gpuDevices.trim() || null,
         extraArguments: fixedMediaRuntime ? [] : extraArgumentsText.split('\n').map(arg => arg.trim()).filter(Boolean),
         maxNumSeqs: fixedMediaRuntime ? 1 : maxNumSeqs,
         maxModelLen: fixedMediaRuntime ? null : maxModelLen,
@@ -798,6 +798,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
                   item.model.runtime === 'laya' ? 'System One classifier' :
                   item.model.runtime === 'kokoro' ? 'Speech WAV · af_heart' :
                   item.model.runtime === 'diffusers' ? 'Images · PNG 512–1024' :
+                  item.model.runtime === 'acestep' ? 'Songs · 10–600 s' :
                   formatTokens(item.model.contextTokens) + ' native max'}</span>
               </td>
               <td className="modelCatalogRequirements">
@@ -832,12 +833,13 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
                       item.model.runtime === 'laya' ? 'laya' :
                       item.model.runtime === 'kokoro' ? 'kokoro' :
                       item.model.runtime === 'diffusers' ? 'diffusers' :
+                      item.model.runtime === 'acestep' ? 'acestep' :
                       item.model.runtime === 'llama.cpp' ? 'llama.cpp' :
                       item.model.runtime === 'sglang' ? 'sglang' :
                       item.model.runtime === 'airllm' ? 'airllm' : 'vllm')
                     setTensorParallelSize(item.compatibility.suggestedTensorParallelSize)
                     setGpuDevices(''); setExtraArgumentsText(''); setMaxModelLen(8192)
-                    setMaxOutputTokens(256); setMaxNumSeqs(['faster-whisper', 'laya', 'kokoro', 'diffusers'].includes(item.model.runtime ?? '') ? 1 : 4)
+                    setMaxOutputTokens(256); setMaxNumSeqs(['faster-whisper', 'laya', 'kokoro', 'diffusers', 'acestep'].includes(item.model.runtime ?? '') ? 1 : 4)
                     setKvCacheDtype('auto'); setCpuOffloadGiB(0); setLogicalAlias(''); setInstallPort('')
                   }}>{item.compatibility.status === 'insufficient' ?
                     t('catalog.inspectFit') : t('catalog.install')}</button>
@@ -1008,6 +1010,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
         </section>}
         {runtimeChoice === 'laya' && <div className="notice"><strong>System One / Laya · CPU (experimental)</strong><p>{t('catalog.layaInstallInfo')}</p></div>}
         {runtimeChoice === 'kokoro' && <div className="notice"><strong>Kokoro Text-to-speech · CPU (experimental)</strong><p>{t('catalog.kokoroInstallInfo')}</p></div>}
+        {runtimeChoice === 'acestep' && <div className="notice"><strong>ACE-Step Songs · NVIDIA GPU (experimental)</strong><p>{t('catalog.aceStepInstallInfo')}</p></div>}
         {runtimeChoice === 'diffusers' && <div className="notice"><strong>SSD-1B Images · NVIDIA GPU (experimental)</strong><p>{t('catalog.diffusersInstallInfo')}</p></div>}
         {runtimeChoice === 'faster-whisper' && <div className="notice"><strong>Speech-to-text / English translation (CPU)</strong><p>OpenAI-compatible audio upload: POST /v1/audio/transcriptions and /v1/audio/translations. CPU int8 on x64/ARM64. Audio uploads up to 25 MiB; no Chat context, GPU acceleration, SSE or speech generation. Start and routing are automatic when the checkbox is selected.</p></div>}
         {installCapabilities && <details className="notice">
@@ -1032,6 +1035,8 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
               ? <option value="kokoro">Kokoro (CPU Text-to-speech)</option>
               : installDescriptor?.runtime === 'diffusers'
               ? <option value="diffusers">Diffusers (NVIDIA GPU Images)</option>
+              : installDescriptor?.runtime === 'acestep'
+              ? <option value="acestep">ACE-Step (NVIDIA GPU Songs)</option>
               : <><option value="vllm">vLLM</option><option value="sglang">SGLang (experimental)</option></>}
           </select>
         </label>
@@ -1105,8 +1110,8 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
         {!cpuMediaRuntime && <label>{t('model.gpuDevices')} (0, 0,1)
           <input aria-label={t('model.gpuDevices')} value={gpuDevices}
             onChange={event => setGpuDevices(event.target.value)}
-            placeholder={runtimeChoice === 'diffusers' ? '0 (one CUDA GPU)' : 'All GPUs (existing default)'}
-            pattern={runtimeChoice === 'diffusers' ? '[0-9]{1,2}' : '[0-9]{1,2}(,[0-9]{1,2})*'} />
+            placeholder={runtimeChoice === 'diffusers' || runtimeChoice === 'acestep' ? '0 (one CUDA GPU)' : 'All GPUs (existing default)'}
+            pattern={runtimeChoice === 'diffusers' || runtimeChoice === 'acestep' ? '[0-9]{1,2}' : '[0-9]{1,2}(,[0-9]{1,2})*'} />
         </label>}
         {!cpuMediaRuntime && <p className="muted">{t('model.gpuHelp')}</p>}
         <label>{t('model.port')} (optional)<input aria-label={t('model.port')} type="number" min="1024" max="65535" value={installPort} onChange={event => setInstallPort(event.target.value)} placeholder="Auto" /></label>

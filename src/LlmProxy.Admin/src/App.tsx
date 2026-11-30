@@ -563,7 +563,7 @@ function Audit({ events }: { events: AuditEvent[] }) {
 
 function Metric({ label, value }: { label: string; value: string | number }) { return <div className="metric"><span>{label}</span><strong>{value}</strong></div> }
 function Status({ value }: { value: string }) { return <span className={`status status-${value.toLowerCase()}`}><i />{value}</span> }
-type NavIconName = 'image' | 'speaker' | 'mic' | 'voice' | 'vectors' | 'dashboard' | 'nodes' | 'models' | 'routing' | 'classifier' | 'key' | 'metrics' | 'play' | 'logs' | 'audit' | 'help' | 'governance' | 'users' | 'releases' | 'settings'
+type NavIconName = 'image' | 'music' | 'speaker' | 'mic' | 'voice' | 'vectors' | 'dashboard' | 'nodes' | 'models' | 'routing' | 'classifier' | 'key' | 'metrics' | 'play' | 'logs' | 'audit' | 'help' | 'governance' | 'users' | 'releases' | 'settings'
 
 function NavItem({ active, onClick, icon, badge, badgeLabel, badgeTone, children }: { active: boolean; onClick: () => void; icon: NavIconName; badge?: number; badgeLabel?: string; badgeTone?: 'info'; children: React.ReactNode }) {
   return <button className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={onClick}>
@@ -579,6 +579,7 @@ function NavIcon({ name }: { name: NavIconName }) {
     models: <><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" /><path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5" /></>,
     image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="m21 16-5-5-8 9" /></>,
     speaker: <><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></>,
+    music: <><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>,
     mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
     voice: <><path d="M4 12h0M8 8v8M12 4v16M16 8v8M20 12h0" /></>,
     vectors: <><path d="M5 19 19 5" /><path d="m13 5 6 0 0 6" /><circle cx="6" cy="18" r="1.5" /><circle cx="6" cy="9" r="1.5" /><circle cx="15" cy="18" r="1.5" /></>,

@@ -40,6 +40,12 @@ test('each kind of model has its own tab with a runnable example and the right p
   await expect(card('Speech to text').locator('pre')).toContainText('-F file=@audio.wav')
   await expect(card('Speech to English text').locator('pre')).toContainText('/v1/audio/translations')
 
+  await endpoints.getByRole('tab', { name: /^Music/ }).click()
+  await expect(page).toHaveURL(/tab=music/)
+  await expect(card('Generate a song').locator('pre')).toContainText('/v1/audio/songs')
+  await expect(card('Generate a song').locator('pre')).toContainText('--output song.mp3')
+  await expect(card('A song takes minutes').getByText(/HTTP 524/)).toBeVisible()
+
   await endpoints.getByRole('tab', { name: /^Embeddings/ }).click()
   await expect(card('Embeddings').locator('pre')).toContainText('/v1/embeddings')
 

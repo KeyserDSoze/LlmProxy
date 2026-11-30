@@ -100,7 +100,8 @@ test('a model shows up in exactly one workspace, by its kind', async ({ page }) 
     { kind: 'SpeechSynthesis', name: 'kokoro-demo', runtime: 'kokoro', provider: 'hexgrad/Kokoro-82M' },
     { kind: 'AudioTranscription', name: 'whisper-demo', runtime: 'faster-whisper', provider: 'Systran/faster-whisper-tiny' },
     { kind: 'Embedding', name: 'bge-embed', runtime: 'llama.cpp', provider: 'gpustack/bge-m3-GGUF:Q8_0' },
-    { kind: 'Realtime', name: 'voice-demo', runtime: 'vllm', provider: 'org/voice' }
+    { kind: 'Realtime', name: 'voice-demo', runtime: 'vllm', provider: 'org/voice' },
+    { kind: 'MusicGeneration', name: 'studio-demo', runtime: 'acestep', provider: 'ACE-Step/Ace-Step1.5' }
   ]
   const extraModels = kinds.map(item => ({ id: 'model-' + item.name, publicName: item.name, providerModelName: item.provider, supportsStreaming: false, supportsTools: false, surface: item.kind, enabled: true }))
   await page.route('**/api/admin/models', route => route.request().method() === 'GET'

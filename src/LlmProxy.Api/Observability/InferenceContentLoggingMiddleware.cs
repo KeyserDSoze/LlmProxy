@@ -116,7 +116,7 @@ public sealed class InferenceContentLoggingMiddleware(RequestDelegate next)
     }
 
     private static bool IsMultimodal(PathString path) =>
-        path.Value?.ToLowerInvariant() is "/v1/images/generations" or "/v1/audio/speech"
+        path.Value?.ToLowerInvariant() is "/v1/images/generations" or "/v1/audio/speech" or "/v1/audio/songs"
             or "/v1/audio/transcriptions" or "/v1/audio/translations" or "/v1/embeddings" or "/v1/realtime";
 
     private static Guid? TryGetRequestId(string value)
@@ -130,6 +130,7 @@ public sealed class InferenceContentLoggingMiddleware(RequestDelegate next)
             "/v1/responses" => "responses",
             "/v1/images/generations" => "image_generation",
             "/v1/audio/speech" => "audio_speech",
+            "/v1/audio/songs" => "audio_song",
             "/v1/audio/transcriptions" => "audio_transcription",
             "/v1/audio/translations" => "audio_translation",
             "/v1/embeddings" => "embeddings",

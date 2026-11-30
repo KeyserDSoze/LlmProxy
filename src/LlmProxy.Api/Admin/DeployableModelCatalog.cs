@@ -365,6 +365,14 @@ public static class DeployableModelCatalog
             false, false, ["image", "text-to-image", "diffusers", "cuda", "sdxl", "arm64", "experimental"],
             "Single base64 PNG output, square sizes 512/768/1024; requires NVIDIA CUDA and target validation.",
             "diffusers", ModelSurface.ImageGeneration),
+        new(
+            "ace-step-1-5-music", "ACE-Step 1.5 — Song generation (GPU, experimental)",
+            "ACE-Step/Ace-Step1.5", "ACE-Step 1.5 turbo music model", "MIT",
+            "https://huggingface.co/ACE-Step/Ace-Step1.5",
+            4.3, 0, "BF16 CUDA", 12, 16, 16, 24, 12, 1, 1,
+            false, false, ["music", "song", "lyrics", "text-to-music", "multilingual", "cuda", "arm64", "experimental"],
+            "POST /v1/audio/songs: lyrics or an instrumental plus a style become one audio file (mp3, wav, flac, opus; 10-600 s). Needs NVIDIA CUDA; target validation pending.",
+            "acestep", ModelSurface.MusicGeneration),
         // Embeddings are served by llama.cpp from GGUF files (`--embedding`); the pooling type is read from the file.
         new(
             "qwen3-embedding-0.6b-gguf", "Qwen3 Embedding 0.6B (llama.cpp)",

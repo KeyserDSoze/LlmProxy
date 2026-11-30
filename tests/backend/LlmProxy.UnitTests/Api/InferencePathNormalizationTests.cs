@@ -38,6 +38,7 @@ public sealed class InferencePathNormalizationTests
     [InlineData("/v1/systemone", "systemone")]
     [InlineData("/v1/systemone/my-classifier", "systemone")]
     [InlineData("/v1/images/generations", "image_generation")]
+    [InlineData("/v1/audio/songs", "audio_song")]
     [InlineData("/v1/models", "unknown")]
     [InlineData("/api/admin/models", "unknown")]
     public void Content_log_recognises_every_inference_path_including_system_one_with_a_model_segment(string path, string surface)

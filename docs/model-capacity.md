@@ -18,7 +18,7 @@ Admin → *Models & inference* → **Installed** → **Capacity** (on every inst
 | vLLM | `--max-model-len` | `--max-num-seqs` | GPU memory fraction `--gpu-memory-utilization` (0.50–0.95; 0.70 is preselected when never set) |
 | SGLang | `--context-length` | `--max-running-requests` | |
 | AirLLM | `AIRLLM_MAX_CONTEXT` | queue length | Maximum answer length (the only engine with an output cap) |
-| Whisper, Kokoro, Laya, Diffusers | fixed profile | fixed | The button is disabled: there is nothing to change |
+| Whisper, Kokoro, Laya, Diffusers, ACE-Step | fixed profile | fixed | The button is disabled: there is nothing to change |
 
 Every value is a dropdown (usual steps up to the model's ceiling, the current value even if unusual, and **Custom…** for any number). Values outside every engine's range are refused in the form and by the API before anything is touched.
 

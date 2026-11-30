@@ -59,6 +59,7 @@ public sealed class EmbeddingAndRealtimeTests
     [InlineData(ModelSurface.SpeechSynthesis, "speech")]
     [InlineData(ModelSurface.AudioTranscription, "transcription")]
     [InlineData(ModelSurface.Realtime, "realtime")]
+    [InlineData(ModelSurface.MusicGeneration, "music")]
     public void Every_surface_has_a_client_facing_type(ModelSurface surface, string type)
         => Assert.Equal(type, ModelDetails.TypeOf(surface));
 

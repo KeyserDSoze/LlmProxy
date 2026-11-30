@@ -10,7 +10,9 @@ public enum ModelSurface
     /// <summary>OpenAI-style <c>POST /v1/embeddings</c>.</summary>
     Embedding = 5,
     /// <summary>Streaming voice (OpenAI-style realtime WebSocket); prepared, served only by a runtime that speaks it.</summary>
-    Realtime = 6
+    Realtime = 6,
+    /// <summary><c>POST /v1/audio/songs</c>: lyrics or an instrumental brief plus a style become one audio file.</summary>
+    MusicGeneration = 7
 }
 
 public sealed class ModelDefinition

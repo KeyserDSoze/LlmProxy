@@ -71,7 +71,7 @@ test('a taken name is explained in the editor rather than silently creating a du
 
 test('all kinds keep their publication selector isolated', async ({ page }) => {
   await installMockAdmin(page)
-  const kinds = ['OpenAi', 'SystemOne', 'ImageGeneration', 'SpeechSynthesis', 'AudioTranscription', 'Embedding', 'Realtime']
+  const kinds = ['OpenAi', 'SystemOne', 'ImageGeneration', 'SpeechSynthesis', 'AudioTranscription', 'Embedding', 'Realtime', 'MusicGeneration']
   await page.route('**/api/admin/models', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(kinds.map(surface => ({
     id: surface, publicName: 'only-' + surface, providerModelName: 'org/' + surface, enabled: true, supportsStreaming: false, supportsTools: false, surface
   }))) }))

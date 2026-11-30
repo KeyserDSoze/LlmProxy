@@ -5,7 +5,7 @@ import type { TranslationKey } from './uiPreferences'
  * The kinds of model the gateway serves. Each has its own workspace in Admin and its own OpenAI-style endpoint;
  * all of them use the same pages (install, installed, jobs, publishing).
  */
-export type ModelKind = 'OpenAi' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Realtime' | 'Embedding' | 'SystemOne'
+export type ModelKind = 'OpenAi' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Realtime' | 'Embedding' | 'MusicGeneration' | 'SystemOne'
 
 export type ModelKindInfo = {
   kind: ModelKind
@@ -15,13 +15,14 @@ export type ModelKindInfo = {
   endpoint: string
   /** Value of `type` on GET /v1/models/details. */
   apiType: string
-  icon: 'models' | 'image' | 'speaker' | 'mic' | 'voice' | 'vectors' | 'classifier'
+  icon: 'models' | 'image' | 'speaker' | 'mic' | 'voice' | 'vectors' | 'music' | 'classifier'
 }
 
 export const modelKinds: readonly ModelKindInfo[] = [
   { kind: 'OpenAi', label: 'kind.chat', description: 'kind.chatDesc', endpoint: 'POST /v1/chat/completions · POST /v1/responses', apiType: 'chat', icon: 'models' },
   { kind: 'ImageGeneration', label: 'kind.image', description: 'kind.imageDesc', endpoint: 'POST /v1/images/generations', apiType: 'image', icon: 'image' },
   { kind: 'SpeechSynthesis', label: 'kind.tts', description: 'kind.ttsDesc', endpoint: 'POST /v1/audio/speech', apiType: 'speech', icon: 'speaker' },
+  { kind: 'MusicGeneration', label: 'kind.music', description: 'kind.musicDesc', endpoint: 'POST /v1/audio/songs', apiType: 'music', icon: 'music' },
   { kind: 'AudioTranscription', label: 'kind.stt', description: 'kind.sttDesc', endpoint: 'POST /v1/audio/transcriptions · POST /v1/audio/translations', apiType: 'transcription', icon: 'mic' },
   { kind: 'Realtime', label: 'kind.voice', description: 'kind.voiceDesc', endpoint: 'GET /v1/realtime (WebSocket)', apiType: 'realtime', icon: 'voice' },
   { kind: 'Embedding', label: 'kind.embedding', description: 'kind.embeddingDesc', endpoint: 'POST /v1/embeddings', apiType: 'embedding', icon: 'vectors' },

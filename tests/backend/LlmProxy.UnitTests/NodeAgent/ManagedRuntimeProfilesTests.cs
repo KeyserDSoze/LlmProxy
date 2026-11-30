@@ -277,6 +277,26 @@ public sealed class ManagedRuntimeProfilesTests
             request with { TensorParallelSize = 2 }));
     }
 
+    [Fact]
+    public void AceStep_requires_the_curated_song_model_and_at_most_one_gpu()
+    {
+        var request = new InstallRequest("ace-step-1-5-music", "ACE-Step/Ace-Step1.5",
+            null, 1, [], "acestep", 1, GpuDevices: "0");
+        ManagedRuntimeProfiles.Validate(request);
+        Assert.Equal("llmproxy-acestep:0.1", ManagedRuntimeProfiles.Image(ToRecord(request), Options()));
+        Assert.Empty(ManagedRuntimeProfiles.Arguments(ToRecord(request), Options()));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
+            request with { ProviderModelName = "untrusted/unsafe-model" }));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
+            request with { GpuDevices = "0,1" }));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
+            request with { MaxModelLen = 8192 }));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
+            request with { ExtraArguments = ["--trust-remote-code"] }));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
+            request with { TensorParallelSize = 2 }));
+    }
+
     private static ManagedModelRecord ToRecord(InstallRequest r) => new()
     {
         InstallationId = "test",

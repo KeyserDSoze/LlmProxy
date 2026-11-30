@@ -1,3 +1,7 @@
+## 2026-11-30 — Songs and the Music kind (source; CI pending)
+
+`POST /v1/audio/songs` (style + lyrics + title in, audio file out), new kind `MusicGeneration` in the gateway, Admin (workspace, Playground, Help), `/v1/models/details` and `/v1/modalities`, and the ACE-Step 1.5 runtime (`acestep`) with adapter, Dockerfiles (x64 and ARM64) and pinned weights. Local: backend **857/857**, Vitest 142, Playwright 109/109, visual 60/60 (baselines updated for the new navigation item), adapter tests against a fake ACE-Step (9 contract + 13 adapter). **Not validated:** the ACE-Step image build and a real generation on the GPU (needs the Spark and a new Agent); asynchronous jobs for songs longer than the Cloudflare ~100 s limit are not built. No schema migration (`MusicGeneration = 7` is an existing integer column). Production stays on 0.2.85. `docs/music-generation.md`.
+
 ## 2026-11-15 — Help & endpoints covers every client API (local validation green; main CI pending)
 
 Help → Client endpoints has a tab per kind of model with copy-ready examples (discover/limits including `/v1/models/details` and `/v1/modalities`, text, images, audio, embeddings, streaming voice, System One), built from the published models, with a field reference and a prompt-sizing snippet. UI/docs only: no API change. Local: Vitest 142, Playwright help spec 4/4, visual updated.

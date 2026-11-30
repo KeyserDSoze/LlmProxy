@@ -697,7 +697,7 @@ test('task-based navigation exposes direct model installation and System One dee
   await expect(page.getByLabel('Managed hardware node')).toHaveValue('node-1')
 
   // Every kind of model has its own workspace in the navigation; System One keeps its guided setup.
-  for (const name of ['Images', 'Text to speech', 'Speech to text', 'Voice (streaming)', 'Embeddings', 'System One'])
+  for (const name of ['Images', 'Text to speech', 'Music', 'Speech to text', 'Voice (streaming)', 'Embeddings', 'System One'])
     await expect(page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('button', { name, exact: true })).toBeVisible()
   await page.goto('/admin/system-one')
   // The old address opens the System One workspace on its Setup tab.
@@ -1161,6 +1161,7 @@ test('each kind of model has its own workspace, API endpoint and honest empty st
   const kinds: Array<[string, string, string]> = [
     ['ImageGeneration', 'Images', 'POST /v1/images/generations'],
     ['SpeechSynthesis', 'Text to speech', 'POST /v1/audio/speech'],
+    ['MusicGeneration', 'Music', 'POST /v1/audio/songs'],
     ['AudioTranscription', 'Speech to text', 'POST /v1/audio/transcriptions'],
     ['Realtime', 'Voice (streaming)', 'GET /v1/realtime'],
     ['Embedding', 'Embeddings', 'POST /v1/embeddings']

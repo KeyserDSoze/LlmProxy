@@ -17,7 +17,7 @@ namespace LlmProxy.Api.Admin;
 internal static class ManagedLimits
 {
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(45);
-    private static readonly string[] FixedProfileRuntimes = ["faster-whisper", "laya", "kokoro", "diffusers"];
+    private static readonly string[] FixedProfileRuntimes = ["faster-whisper", "laya", "kokoro", "diffusers", "acestep"];
 
     /// <summary>Values no engine accepts at all, whatever the model.</summary>
     public static bool OutOfRange(ManagedLimitsRequest settings) =>

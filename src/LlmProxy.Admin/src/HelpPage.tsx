@@ -8,13 +8,13 @@ import { buildHelpExamples, helpTabOrder, publishedCount } from './helpExamples'
 import type { HelpExample, HelpTab } from './helpExamples'
 
 const tabLabels: Record<HelpTab, string> = {
-  discover: 'Discover & limits', text: 'Text', images: 'Images', audio: 'Audio', embeddings: 'Embeddings', voice: 'Voice (streaming)', systemone: 'System One'
+  discover: 'Discover & limits', text: 'Text', images: 'Images', audio: 'Audio', music: 'Music', embeddings: 'Embeddings', voice: 'Voice (streaming)', systemone: 'System One'
 }
 
 /** What each field of GET /v1/models/details means, for people who build a client against it. */
 const detailFields: Array<[string, string]> = [
   ['id', 'The public name to put in "model". Provider and server names never appear.'],
-  ['type', 'chat, embedding, image, speech, transcription, realtime or classifier (use it with ?type=).'],
+  ['type', 'chat, embedding, image, speech, music, transcription, realtime or classifier (use it with ?type=).'],
   ['context_window', 'Longest prompt + answer one request can use. On llama.cpp this is the shared pool divided by the parallel slots. null: not declared.'],
   ['max_output_tokens', 'Largest answer worth asking for (max_tokens). Chat models only. null: not declared.'],
   ['input_modalities / output_modalities', 'What goes in and what comes out: text, image, audio or embedding.'],

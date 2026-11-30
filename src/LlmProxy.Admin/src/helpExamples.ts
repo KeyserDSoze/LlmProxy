@@ -1,7 +1,7 @@
 import { modelKinds } from './modelKinds'
 import type { Model } from './types'
 
-export type HelpTab = 'discover' | 'text' | 'images' | 'audio' | 'embeddings' | 'voice' | 'systemone'
+export type HelpTab = 'discover' | 'text' | 'images' | 'audio' | 'music' | 'embeddings' | 'voice' | 'systemone'
 
 export type HelpExample = {
   id: string
@@ -16,15 +16,15 @@ export type HelpExample = {
 type Surface = Model['surface']
 
 const placeholder: Record<Surface, string> = {
-  OpenAi: 'your-chat-model', ImageGeneration: 'your-image-model', SpeechSynthesis: 'your-speech-model',
+  OpenAi: 'your-chat-model', ImageGeneration: 'your-image-model', SpeechSynthesis: 'your-speech-model', MusicGeneration: 'your-music-model',
   AudioTranscription: 'your-transcription-model', Embedding: 'your-embedding-model', Realtime: 'your-voice-model', SystemOne: 'your-classifier'
 }
 
-export const helpTabOrder: readonly HelpTab[] = ['discover', 'text', 'images', 'audio', 'embeddings', 'voice', 'systemone']
+export const helpTabOrder: readonly HelpTab[] = ['discover', 'text', 'images', 'audio', 'music', 'embeddings', 'voice', 'systemone']
 
 /** Which published models belong to each tab, so the tab can say how many there are. */
 export const helpTabSurfaces: Record<HelpTab, readonly Surface[]> = {
-  discover: [], text: ['OpenAi'], images: ['ImageGeneration'], audio: ['SpeechSynthesis', 'AudioTranscription'],
+  discover: [], text: ['OpenAi'], images: ['ImageGeneration'], audio: ['SpeechSynthesis', 'AudioTranscription'], music: ['MusicGeneration'],
   embeddings: ['Embedding'], voice: ['Realtime'], systemone: ['SystemOne']
 }
 
@@ -51,7 +51,7 @@ export function detailsResponse(model: Model | undefined): string {
   const chat = surface === 'OpenAi'
   const endpoints = kind.endpoint.split('·').map(part => part.trim().replace(/^(GET|POST) /, '').replace(/ \(WebSocket\)/, ''))
   const input = surface === 'AudioTranscription' ? ['audio'] : surface === 'Realtime' ? ['audio', 'text'] : chat && model?.supportsVision ? ['text', 'image'] : ['text']
-  const output = surface === 'ImageGeneration' ? ['image'] : surface === 'SpeechSynthesis' ? ['audio'] : surface === 'Embedding' ? ['embedding'] : surface === 'Realtime' ? ['audio', 'text'] : ['text']
+  const output = surface === 'ImageGeneration' ? ['image'] : surface === 'SpeechSynthesis' || surface === 'MusicGeneration' ? ['audio'] : surface === 'Embedding' ? ['embedding'] : surface === 'Realtime' ? ['audio', 'text'] : ['text']
   const entry: Record<string, unknown> = {
     id: model?.publicName ?? placeholder[surface], object: 'model', created: 0, owned_by: 'llmproxy',
     llmproxy_surface: surface, type: kind.apiType,
@@ -82,6 +82,7 @@ export function buildHelpExamples(models: Model[]): Record<HelpTab, HelpExample[
   const chat = sampleName(models, 'OpenAi')
   const image = sampleName(models, 'ImageGeneration')
   const speech = sampleName(models, 'SpeechSynthesis')
+  const music = sampleName(models, 'MusicGeneration')
   const stt = sampleName(models, 'AudioTranscription')
   const embedding = sampleName(models, 'Embedding')
   const voice = sampleName(models, 'Realtime')
@@ -93,12 +94,12 @@ export function buildHelpExamples(models: Model[]): Record<HelpTab, HelpExample[
       { id: 'list-models', title: 'List models', code: curl('/v1/models'),
         note: 'OpenAI-compatible. Only models that are running and reachable right now are listed; a registered but stopped model answers 503 model_not_running when called.' },
       { id: 'model-details', title: 'Model details and limits', code: curl('/v1/models/details?type=chat'),
-        note: 'What each model can do and how much it can hold. Filter with ?type=chat, embedding, image, speech, transcription, realtime or classifier. Send If-None-Match with the ETag to get 304.' },
+        note: 'What each model can do and how much it can hold. Filter with ?type=chat, embedding, image, speech, music, transcription, realtime or classifier. Send If-None-Match with the ETag to get 304.' },
       { id: 'details-response', wide: true, title: 'What /v1/models/details returns for your model', code: detailsResponse(publishedFirst(models, 'OpenAi')),
         note: 'Built from the values declared on your published model. context_window is the longest prompt plus answer one request can use; max_output_tokens is the largest answer to ask for. null means it was not declared.' },
       { id: 'prompt-budget', wide: true, title: 'Size a prompt from the declared window', code: promptBudgetSnippet(chat) },
       { id: 'modalities', title: 'Everything on offer, by kind', code: curl('/v1/modalities'),
-        note: 'Not part of the OpenAI API. One call lists every kind (chat, image, speech, transcription, embedding, realtime, classifier) with the models running for it; a kind with no running model is listed with an empty list.' }
+        note: 'Not part of the OpenAI API. One call lists every kind (chat, image, speech, music, transcription, embedding, realtime, classifier) with the models running for it; a kind with no running model is listed with an empty list.' }
     ],
     text: [
       { id: 'chat-stream', title: 'Chat Completions (streaming)',
@@ -128,6 +129,17 @@ export function buildHelpExamples(models: Model[]): Record<HelpTab, HelpExample[
       { id: 'translation', title: 'Speech to English text',
         code: curl('/v1/audio/translations', [`  -F model=${stt} \\`, '  -F file=@audio.wav']),
         note: 'Same upload as transcription; the text comes back translated.' }
+    ],
+    music: [
+      { id: 'song', title: 'Generate a song',
+        code: json('/v1/audio/songs', body({ model: music, title: 'Evening Tide', style: 'warm acoustic pop, 90 BPM, soft female vocal', lyrics: '[Verse]\nThe lights come on along the shore\n[Chorus]\nCarry me home on the evening tide', duration: 60, language: 'en', response_format: 'mp3' })) + ' \\\n  --output song.mp3',
+        note: 'Not part of the OpenAI API. style is required; lyrics is optional (leave it out for an instrumental); title names the download and is written into the file. The answer is the audio itself with Content-Type and Content-Disposition set, not JSON.' },
+      { id: 'song-instrumental', title: 'Instrumental with options',
+        code: json('/v1/audio/songs', body({ model: music, style: 'lo-fi hip hop, mellow piano, vinyl crackle', duration: 120, bpm: 78, key: 'A minor', seed: 42, response_format: 'wav' })) + ' \\\n  --output beat.wav',
+        note: 'duration is 10 to 600 seconds. bpm, key and seed are optional: the same seed with the same brief gives a repeatable result. response_format: mp3 (default), wav, flac or opus.' },
+      { id: 'song-time', wide: true, title: 'A song takes minutes',
+        code: ['# The gateway answers when the song is finished: allow a long client timeout.', 'curl --max-time 1800 -X POST "$BASE_URL/v1/audio/songs" ...'].join('\n'),
+        note: 'The request is held open while the GPU renders the song, up to 30 minutes at the gateway. Through Cloudflare Tunnel a response that takes more than about 100 seconds is cut with HTTP 524: keep songs short there or call the gateway directly.' }
     ],
     embeddings: [
       { id: 'embeddings', title: 'Embeddings', code: json('/v1/embeddings', body({ model: embedding, input: ['first text', 'second text'] })),

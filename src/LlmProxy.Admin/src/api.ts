@@ -61,7 +61,7 @@ export type ModalityTestResponse = {
  * Playground call for the media endpoints. The body is exactly what the public API takes (JSON, or multipart for audio files);
  * the administrator's session replaces the API key.
  */
-export async function testModality(path: 'images' | 'speech' | 'transcriptions' | 'embeddings', body: unknown, signal?: AbortSignal): Promise<ModalityTestResponse> {
+export async function testModality(path: 'images' | 'speech' | 'songs' | 'transcriptions' | 'embeddings', body: unknown, signal?: AbortSignal): Promise<ModalityTestResponse> {
   const started = performance.now()
   const form = typeof FormData !== 'undefined' && body instanceof FormData
   const response = await fetch(`/api/admin/testing/${path}`, {
@@ -265,7 +265,7 @@ export const api = {
   disableNode: (id: string) => request<void>(`/api/admin/nodes/${id}/disable`, { method: 'POST' }),
   deleteNode: (id: string) => request<void>(`/api/admin/nodes/${id}`, { method: 'DELETE' }),
   unpublishModel: (modelId: string) => request<void>(`/api/admin/models/${modelId}`, { method: 'DELETE' }),
-  createModel: (body: { publicName: string; providerModelName: string; supportsStreaming: boolean; supportsTools: boolean; surface?: 'OpenAi' | 'SystemOne' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Embedding' | 'Realtime' }) =>
+  createModel: (body: { publicName: string; providerModelName: string; supportsStreaming: boolean; supportsTools: boolean; surface?: 'OpenAi' | 'SystemOne' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Embedding' | 'Realtime' | 'MusicGeneration' }) =>
     request<Model>('/api/admin/models', { method: 'POST', body: JSON.stringify(body) }),
   createDeployment: (body: { nodeId: string; modelId: string; weight: number; maxConcurrency?: number; runtimeBaseAddress?: string | null }) =>
     request<Deployment>('/api/admin/deployments', { method: 'POST', body: JSON.stringify(body) }),

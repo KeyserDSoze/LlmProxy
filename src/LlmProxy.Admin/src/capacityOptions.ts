@@ -5,7 +5,7 @@ export const OUTPUT_STEPS = [64, 128, 256, 512, 1024, 2048, 4096] as const
 export const GPU_FRACTION_STEPS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95] as const
 
 /** Media runtimes serve one fixed profile: there is no context, answer length or parallelism to change. */
-export const FIXED_PROFILE_RUNTIMES = ['faster-whisper', 'laya', 'kokoro', 'diffusers']
+export const FIXED_PROFILE_RUNTIMES = ['faster-whisper', 'laya', 'kokoro', 'diffusers', 'acestep']
 
 export const POLICY_CONTEXT_CEILING = 262144
 

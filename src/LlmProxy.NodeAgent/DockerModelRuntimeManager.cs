@@ -135,10 +135,10 @@ public sealed class DockerModelRuntimeManager(
                     await EnsureAirLlmImageAsync(record, cancellationToken, report);
                 else if (record.Runtime == "faster-whisper")
                     await EnsureWhisperImageAsync(record, cancellationToken, report);
-                else if (record.Runtime is "laya" or "kokoro" or "diffusers")
+                else if (record.Runtime is "laya" or "kokoro" or "diffusers" or "acestep")
                     await EnsureMediaImageAsync(record, cancellationToken, report);
                 else await PullWithProgressAsync(ManagedRuntimeProfiles.Image(record, options), cancellationToken, report);
-                if ((options.PrefetchModels || record.Runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers") && record.Runtime != "llama.cpp")
+                if ((options.PrefetchModels || record.Runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep") && record.Runtime != "llama.cpp")
                 {
                     report?.Invoke(new TransferProgress("model-weights", null, "Reading model file metadata", null, null));
                     var script = """
@@ -146,7 +146,9 @@ import json
 from huggingface_hub import HfApi, hf_hub_download
 from fnmatch import fnmatch
 repo = MODEL_ID
-info = HfApi().model_info(repo, files_metadata=True)
+# The model repository ships code the engine runs, so it is installed at the commit that was reviewed, never at "latest".
+PINNED = {'ACE-Step/Ace-Step1.5': '19671f406d603126926c1b7e2adc169acbcade22'}
+info = HfApi().model_info(repo, revision=PINNED.get(repo), files_metadata=True)
 revision = info.sha
 print('LLMPROXY_SOURCE_SHA:' + revision, flush=True)
 siblings = info.siblings
@@ -162,6 +164,19 @@ if repo == 'segmind/SSD-1B':
              any(fnmatch(s.rfilename, pattern) for pattern in allow)]
     if not any(s.rfilename == 'model_index.json' for s in files) or not any(s.rfilename.startswith('unet/') and s.rfilename.endswith('.safetensors') for s in files):
         raise RuntimeError('Pinned Diffusers model lacks required safe components')
+elif repo == 'ACE-Step/Ace-Step1.5':
+    # Only the components the song engine loads, listed by exact name. The two .py files are the model's own code and
+    # silence_latent.pt is a tensor it loads: both are pinned to this commit; no other script, pickle or archive is downloaded.
+    exact = {'config.json', 'acestep-v15-turbo/config.json', 'acestep-v15-turbo/model.safetensors',
+             'acestep-v15-turbo/configuration_acestep_v15.py', 'acestep-v15-turbo/modeling_acestep_v15_turbo.py',
+             'acestep-v15-turbo/silence_latent.pt', 'vae/config.json', 'vae/diffusion_pytorch_model.safetensors'}
+    folders = ('Qwen3-Embedding-0.6B/', 'acestep-5Hz-lm-1.7B/')
+    files = [s for s in siblings if s.rfilename and (s.rfilename in exact or
+             (s.rfilename.startswith(folders) and s.rfilename.lower().endswith(('.json', '.jinja', '.txt', '.safetensors'))))]
+    names = {s.rfilename for s in files}
+    needed = exact | {'Qwen3-Embedding-0.6B/model.safetensors', 'acestep-5Hz-lm-1.7B/model.safetensors'}
+    if not needed.issubset(names):
+        raise RuntimeError('Pinned ACE-Step model lacks required components')
 else:
     files = [s for s in siblings if s.rfilename and not s.rfilename.lower().endswith(('.md', '.png', '.jpg', '.jpeg', '.gitattributes', '.onnx', '.h5', '.ot'))]
 total = sum(s.size or 0 for s in files)
@@ -180,9 +195,9 @@ for index, entry in enumerate(files):
                         "run", "--rm",
                         "--entrypoint", "python3",
                         ..(huggingFace.Token is null ? Array.Empty<string>() : new[] { "-e", "HF_TOKEN" }),
-                        ..(record.Runtime is "laya" or "kokoro" or "diffusers" ? new[] { "-e", "HF_HUB_OFFLINE=0" } : Array.Empty<string>()),
+                        ..(record.Runtime is "laya" or "kokoro" or "diffusers" or "acestep" ? new[] { "-e", "HF_HUB_OFFLINE=0" } : Array.Empty<string>()),
                         "-v", $"{Path.GetFullPath(options.ModelCacheDirectory)}:/root/.cache/huggingface",
-                        record.Runtime is "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers"
+                        record.Runtime is "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep"
                             ? ManagedRuntimeProfiles.Image(record, options) : options.DockerImage,
                         "-c", script
                     ], cancellationToken, line =>
@@ -285,10 +300,11 @@ for index, entry in enumerate(files):
             "laya" => "laya-runtime",
             "kokoro" => "kokoro-runtime",
             "diffusers" => "diffusers-runtime",
+            "acestep" => "acestep-runtime",
             _ => throw new ArgumentException("Unsupported media runtime")
         };
         var directory = Path.Combine(AppContext.BaseDirectory, folder);
-        var file = record.Runtime == "diffusers" &&
+        var file = record.Runtime is "diffusers" or "acestep" &&
             System.Runtime.InteropServices.RuntimeInformation.OSArchitecture ==
             System.Runtime.InteropServices.Architecture.Arm64 ? "Dockerfile.arm64" : "Dockerfile";
         var dockerfile = Path.Combine(directory, file);
@@ -314,7 +330,7 @@ for index, entry in enumerate(files):
                 await EnsureAirLlmImageAsync(record, cancellationToken);
             else if (record.Runtime == "faster-whisper")
                 await EnsureWhisperImageAsync(record, cancellationToken);
-            else if (record.Runtime is "laya" or "kokoro" or "diffusers")
+            else if (record.Runtime is "laya" or "kokoro" or "diffusers" or "acestep")
                 await EnsureMediaImageAsync(record, cancellationToken);
             else if (record.Runtime == "llama.cpp" && !gguf.IsPrepared(record))
             {
@@ -347,6 +363,8 @@ for index, entry in enumerate(files):
         var gpuReady = await HasGpuRuntimeAsync(cancellationToken);
         if (record.Runtime == "diffusers" && !gpuReady)
             throw new InvalidOperationException("Image generation requires a working NVIDIA driver and Docker GPU runtime.");
+        if (record.Runtime == "acestep" && !gpuReady)
+            throw new InvalidOperationException("Song generation requires a working NVIDIA driver and Docker GPU runtime.");
         if (options.UseNvidiaGpus && !gpuReady && record.Runtime is "vllm" or "sglang" or "airllm")
             throw new InvalidOperationException(
                 "The NVIDIA GPU runtime is unavailable. Repair Docker/NVIDIA Toolkit from LLMProxy Admin before starting this model.");
@@ -372,7 +390,7 @@ for index, entry in enumerate(files):
             if (record.SourceRevision is { Length: 40 } sha)
                 args.AddRange(["-e", "WHISPER_MODEL_REVISION=" + sha]);
         }
-        if (record.Runtime is "laya" or "kokoro" or "diffusers")
+        if (record.Runtime is "laya" or "kokoro" or "diffusers" or "acestep")
         {
             if (record.SourceRevision is not { Length: 40 } sha ||
                 !Regex.IsMatch(sha, "^[a-f0-9]{40}$"))
@@ -389,6 +407,8 @@ for index, entry in enumerate(files):
                 args.AddRange(["-e", "KOKORO_MODEL_REVISION=" + sha, "-e", "HF_HUB_OFFLINE=1"]);
             if (record.Runtime == "diffusers")
                 args.AddRange(["-e", "DIFFUSERS_MODEL_REVISION=" + sha, "-e", "HF_HUB_OFFLINE=1"]);
+            if (record.Runtime == "acestep")
+                args.AddRange(["-e", "ACESTEP_MODEL_REVISION=" + sha, "-e", "HF_HUB_OFFLINE=1"]);
         }
         if (record.Runtime == "airllm")
         {

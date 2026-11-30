@@ -9,12 +9,13 @@ Publishing always lists all registered names of the current kind, even when stop
 | Text (chat) | `OpenAi` | `/v1/chat/completions`, `/v1/responses` | vLLM, SGLang, llama.cpp, AirLLM | tools, vision, reasoning, streaming, context, max output |
 | Images | `ImageGeneration` | `/v1/images/generations` | Diffusers (SSD-1B) | n/a |
 | Text to speech | `SpeechSynthesis` | `/v1/audio/speech` | Kokoro (CPU) | n/a |
+| Music | `MusicGeneration` | `/v1/audio/songs` | ACE-Step 1.5 (NVIDIA GPU, experimental) | n/a |
 | Speech to text | `AudioTranscription` | `/v1/audio/transcriptions`, `/v1/audio/translations` | faster-whisper (CPU) | n/a |
 | Voice (streaming) | `Realtime` | `GET /v1/realtime` (WebSocket) | none bundled; any runtime the gateway reaches directly | n/a |
 | Embeddings | `Embedding` | `/v1/embeddings` | llama.cpp `--embedding` (GGUF) | context window |
 | System One | `SystemOne` | `/v1/systemone` | Laya (CPU) | n/a; its guided setup is the *Setup* tab |
 
-The **Playground** has one tab per kind (Model chat, Images, Text to speech, Speech to text, Embeddings, System One classifier), each offering only that kind's running models and sending the same request body as the public endpoint through `/api/admin/testing/{images|speech|transcriptions|embeddings}` (`AdminWrite`; same routing, capacity and runtime call as the public route, authenticated by the administrator session). Streaming voice has no Playground tab yet: a browser WebSocket through the administrator session is not built. `GET /v1/modalities` lists every modality with its running models.
+The **Playground** has one tab per kind (Model chat, Images, Text to speech, Music, Speech to text, Embeddings, System One classifier), each offering only that kind's running models and sending the same request body as the public endpoint through `/api/admin/testing/{images|speech|songs|transcriptions|embeddings}` (`AdminWrite`; same routing, capacity and runtime call as the public route, authenticated by the administrator session). Streaming voice has no Playground tab yet: a browser WebSocket through the administrator session is not built. `GET /v1/modalities` lists every modality with its running models.
 
 By default a workspace lists what is running: *Installed* shows running, starting, installing and failed-to-start models, *Publishing* shows routable models; a tick shows the stopped ones so they can be started or removed. The public `GET /v1/models` follows the same rule.
 
@@ -27,6 +28,10 @@ The workspace is selected by `?kind=` in the URL (`/admin/models?kind=Embedding`
 Curated GGUF models (Qwen3 Embedding 0.6B and 4B, BGE-M3, Nomic Embed Text v1.5) are installed like any other model. The gateway starts llama.cpp with `--embedding` and a physical batch (`--batch-size`/`--ubatch-size`) as large as the per-slot context (at most 8192), because llama.cpp refuses an input longer than the physical batch. The pooling type comes from the GGUF file. *Install custom GGUF embedding model* accepts any GGUF repository (the kind travels with the install so the model is registered as an embedding model).
 
 Limits to know: dense vectors only; very long inputs are bounded by the served context; throughput and the right number of parallel slots must be measured on your hardware before bulk indexing.
+
+## Music
+
+`POST /v1/audio/songs` turns lyrics (or an instrumental brief), a style and a title into an audio file. The first curated model is ACE-Step 1.5 on the new `acestep` runtime (NVIDIA GPU, fixed profile, no Capacity button). The call is synchronous and a song takes minutes, so mind the Cloudflare ~100 s limit. Full contract, runtime, weights and open questions: `docs/music-generation.md`.
 
 ## Voice (streaming)
 

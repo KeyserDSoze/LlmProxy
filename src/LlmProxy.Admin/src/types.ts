@@ -168,7 +168,7 @@ export type Model = {
   providerModelName: string
   supportsStreaming: boolean
   supportsTools: boolean
-  surface: 'OpenAi' | 'SystemOne' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Embedding' | 'Realtime'
+  surface: 'OpenAi' | 'SystemOne' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Embedding' | 'Realtime' | 'MusicGeneration'
   enabled: boolean
   /** Declared properties clients read on GET /v1/models/details; null when nobody declared them. */
   supportsVision?: boolean
@@ -629,7 +629,7 @@ export type ModelCapabilityProfile = {
 }
 
 export type DeployableModel = {
-  runtime?: 'vllm' | 'llama.cpp' | 'sglang' | 'airllm' | 'faster-whisper' | 'laya' | 'kokoro' | 'diffusers'
+  runtime?: 'vllm' | 'llama.cpp' | 'sglang' | 'airllm' | 'faster-whisper' | 'laya' | 'kokoro' | 'diffusers' | 'acestep'
   id: string
   displayName: string
   providerModelName: string
@@ -649,7 +649,7 @@ export type DeployableModel = {
   supportsStreaming: boolean
   supportsTools: boolean
   tags: string[]
-  surface?: 'OpenAi' | 'SystemOne' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Embedding' | 'Realtime'
+  surface?: 'OpenAi' | 'SystemOne' | 'ImageGeneration' | 'SpeechSynthesis' | 'AudioTranscription' | 'Embedding' | 'Realtime' | 'MusicGeneration'
   notes: string
 }
 
@@ -770,7 +770,7 @@ export type ManagedInstallation = {
   runtimeMetrics?: DeploymentRuntimeMetricsSnapshot | null
   agentState?: ManagedModelState | null
   capabilities?: ModelCapabilityProfile | null
-  /** Kind of model: OpenAi (text), Embedding, ImageGeneration, SpeechSynthesis, AudioTranscription, Realtime. */
+  /** Kind of model: OpenAi (text), Embedding, ImageGeneration, SpeechSynthesis, MusicGeneration, AudioTranscription, Realtime. */
   surface?: string
   /** What /v1/models/details publishes for this model. */
   properties?: ModelProperties | null

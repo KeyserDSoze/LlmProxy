@@ -375,6 +375,13 @@ image digest      sha256:de82c1b7fa29b6d0b7104b1e5960316b6eeea81cf85a9d23c4fcc53
 
 NVIDIA Personal AI Router (PAIR) was evaluated and rejected for the current direction; continue LlmProxy + vLLM unless explicitly reopened.
 
+## Music generation (2026-11-30)
+
+- IMPLEMENTED / VALIDATION PENDING: `POST /v1/audio/songs`, kind `MusicGeneration`, ACE-Step 1.5 runtime `acestep` (see `docs/music-generation.md`).
+- NEXT: build the ARM64 image on the real Spark, generate a first song, measure time per second of audio and GPU memory beside a chat model; calibrate `maxConcurrency` (1).
+- NEXT: asynchronous mode (job id, durable result store, `GET /v1/audio/songs/{id}`) for songs beyond the Cloudflare ~100 s limit.
+- LATER: a second music runtime (HeartMuLa Apache-2.0; YuE after a licence review), stem separation (Demucs) as its own kind of tool.
+
 ## Multi-runtime inference roadmap (2026-10-09)
 
 - IMPLEMENTED / VALIDATION PENDING: vLLM managed execution profiles (sequence cap, max context, KV dtype, CPU offload) with admin UI.

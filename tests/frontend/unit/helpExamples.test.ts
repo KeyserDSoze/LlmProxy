@@ -26,6 +26,7 @@ describe('help examples', () => {
     expect(publishedCount(all, 'audio')).toBe(2)
     expect(publishedCount(all, 'embeddings')).toBe(1)
     expect(publishedCount(all, 'voice')).toBe(0)
+    expect(publishedCount([...all, model({ publicName: 'studio', surface: 'MusicGeneration' })], 'music')).toBe(1)
   })
 
   it('shows the values declared on the model exactly as /v1/models/details returns them', () => {
@@ -47,6 +48,8 @@ describe('help examples', () => {
     const image = JSON.parse(detailsResponse(models[3])).data[0]
     expect(image).toMatchObject({ type: 'image', context_window: null, output_modalities: ['image'] })
     expect(JSON.parse(detailsResponse(undefined)).data[0].id).toBe('your-chat-model')
+    const music = JSON.parse(detailsResponse(model({ publicName: 'studio', surface: 'MusicGeneration' }))).data[0]
+    expect(music).toMatchObject({ type: 'music', context_window: null, input_modalities: ['text'], output_modalities: ['audio'], endpoints: ['/v1/audio/songs'] })
   })
 
   it('sizes a prompt from the declared window and tells the reader the gateway does not count tokens', () => {
@@ -74,7 +77,7 @@ describe('help examples', () => {
   it('covers every endpoint the gateway serves with the parameters it actually requires', () => {
     const all = Object.values(buildHelpExamples(models)).flat().map(item => item.code).join('\n')
     for (const path of ['/v1/models', '/v1/models/details?type=chat', '/v1/modalities', '/v1/chat/completions', '/v1/responses',
-      '/v1/images/generations', '/v1/audio/speech', '/v1/audio/transcriptions', '/v1/audio/translations', '/v1/embeddings', '/v1/realtime', '/v1/systemone', '/v1/systemone/models'])
+      '/v1/images/generations', '/v1/audio/speech', '/v1/audio/transcriptions', '/v1/audio/translations', '/v1/audio/songs', '/v1/embeddings', '/v1/realtime', '/v1/systemone', '/v1/systemone/models'])
       expect(all, path).toContain(path)
     const examples = buildHelpExamples(models)
     const byId = (id: string) => Object.values(examples).flat().find(item => item.id === id)!
@@ -82,6 +85,10 @@ describe('help examples', () => {
     expect(byId('image').code).toContain('base64 -d')
     expect(byId('speech').code).toContain('"voice":"af_heart"')
     expect(byId('speech').code).toContain('--output speech.wav')
+    expect(byId('song').code).toContain('"style"')
+    expect(byId('song').code).toContain('--output song.mp3')
+    expect(byId('song').code).toContain('"model":"your-music-model"')
+    expect(byId('song-instrumental').code).toContain('"response_format":"wav"')
     expect(byId('transcription').code).toContain('-F file=@audio.wav')
     expect(byId('chat-limit').code).toContain('"max_tokens":512')
     expect(byId('responses').note).toContain('max_output_tokens')

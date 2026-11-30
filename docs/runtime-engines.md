@@ -1,6 +1,6 @@
 # Runtime engines
 
-An **engine** is the program that runs a model on a server: llama.cpp, vLLM, SGLang, AirLLM, faster-whisper, Kokoro, Diffusers, Laya. On a node each one is a Docker image. Admin → **Servers & hardware → Engines** shows, per server, which engines are installed, at which version, what uses them, and lets an administrator install, update, uninstall and schedule automatic updates.
+An **engine** is the program that runs a model on a server: llama.cpp, vLLM, SGLang, AirLLM, faster-whisper, Kokoro, Diffusers, ACE-Step (songs), Laya. On a node each one is a Docker image. Admin → **Servers & hardware → Engines** shows, per server, which engines are installed, at which version, what uses them, and lets an administrator install, update, uninstall and schedule automatic updates.
 
 Model weights are separate from engines (Hugging Face cache, GGUF store). Installing, updating or removing an engine never touches downloaded model files.
 

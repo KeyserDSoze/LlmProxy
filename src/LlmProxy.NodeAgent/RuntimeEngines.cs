@@ -28,6 +28,7 @@ public static class RuntimeEngineCatalog
         new("faster-whisper", "faster-whisper", "Speech to text (Whisper) on CPU.", true, ["AudioTranscription"], "faster-whisper-runtime"),
         new("kokoro", "Kokoro", "Text to speech (experimental).", true, ["SpeechSynthesis"], "kokoro-runtime"),
         new("diffusers", "Diffusers", "Image generation (experimental).", true, ["ImageGeneration"], "diffusers-runtime"),
+        new("acestep", "ACE-Step", "Song generation from lyrics and style (NVIDIA GPU, experimental).", true, ["MusicGeneration"], "acestep-runtime"),
         new("laya", "Laya", "System One classifier on CPU (experimental).", true, ["SystemOne"], "laya-runtime")
     ];
 
@@ -37,9 +38,9 @@ public static class RuntimeEngineCatalog
     public static string Image(RuntimeEngineDefinition engine, NodeAgentOptions options) =>
         ManagedRuntimeProfiles.ImageForRuntime(engine.Id, options);
 
-    /// <summary>AirLLM and Diffusers have an ARM64 recipe; the other adapters build the same Dockerfile everywhere.</summary>
+    /// <summary>The GPU adapters (AirLLM, Diffusers, ACE-Step) have an ARM64 recipe; the other adapters build the same Dockerfile everywhere.</summary>
     public static string DockerfileName(RuntimeEngineDefinition engine, bool arm64) =>
-        arm64 && engine.Id is "airllm" or "diffusers" ? "Dockerfile.arm64" : "Dockerfile";
+        arm64 && engine.Id is "airllm" or "diffusers" or "acestep" ? "Dockerfile.arm64" : "Dockerfile";
 }
 
 /// <summary>What <c>docker image inspect</c> says about an image, reduced to what the inventory shows.</summary>

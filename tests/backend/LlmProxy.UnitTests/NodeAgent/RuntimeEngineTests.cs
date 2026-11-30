@@ -201,6 +201,8 @@ public sealed class RuntimeEngineTests
     [Theory]
     [InlineData("airllm", true, "Dockerfile.arm64")]
     [InlineData("diffusers", true, "Dockerfile.arm64")]
+    [InlineData("acestep", true, "Dockerfile.arm64")]
+    [InlineData("acestep", false, "Dockerfile")]
     [InlineData("faster-whisper", true, "Dockerfile")]
     [InlineData("airllm", false, "Dockerfile")]
     public void Dockerfile_follows_the_host_architecture_like_the_model_runtime(string id, bool arm64, string expected) =>

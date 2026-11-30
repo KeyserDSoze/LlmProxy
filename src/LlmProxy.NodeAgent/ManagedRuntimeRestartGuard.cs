@@ -11,7 +11,7 @@ public sealed class ManagedRuntimeRestartGuard(
     ILogger<ManagedRuntimeRestartGuard> logger) : BackgroundService
 {
     public static bool RequiresManualGpuRestart(string runtime, bool useNvidiaGpu) =>
-        runtime is "vllm" or "sglang" or "airllm" or "diffusers" ||
+        runtime is "vllm" or "sglang" or "airllm" or "diffusers" or "acestep" ||
         runtime == "llama.cpp" && useNvidiaGpu;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

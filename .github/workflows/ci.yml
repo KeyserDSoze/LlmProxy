@@ -35,6 +35,14 @@ jobs:
           python3 -m py_compile distribution/airllm-runtime/server.py
           python3 -m py_compile distribution/kokoro-runtime/server.py distribution/diffusers-runtime/server.py distribution/diffusers-runtime/contract.py
           python3 -m unittest discover -s tests/runtime -p 'test_diffusers_contract.py' -v
+          python3 -m py_compile distribution/acestep-runtime/server.py distribution/acestep-runtime/contract.py
+          python3 -m unittest discover -s tests/runtime -p 'test_acestep_contract.py' -v
+          python3 -m venv "$RUNNER_TEMP/acestep-venv"
+          "$RUNNER_TEMP/acestep-venv/bin/pip" install --quiet fastapi==0.116.1 uvicorn==0.35.0 httpx mutagen==1.47.0
+          "$RUNNER_TEMP/acestep-venv/bin/python" -m unittest discover -s tests/runtime -p 'test_acestep_adapter.py' -v
+          test -s distribution/acestep-runtime/Dockerfile
+          test -s distribution/acestep-runtime/Dockerfile.arm64
+          grep -F 'distribution/acestep-runtime' .github/workflows/container.yml >/dev/null
           test -s distribution/laya-runtime/Dockerfile
           test -s distribution/kokoro-runtime/Dockerfile
           test -s distribution/diffusers-runtime/Dockerfile
