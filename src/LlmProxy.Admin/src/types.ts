@@ -629,7 +629,7 @@ export type ModelCapabilityProfile = {
 }
 
 export type DeployableModel = {
-  runtime?: 'vllm' | 'llama.cpp' | 'sglang' | 'airllm' | 'faster-whisper' | 'laya' | 'kokoro' | 'diffusers' | 'acestep'
+  runtime?: 'vllm' | 'llama.cpp' | 'sglang' | 'airllm' | 'faster-whisper' | 'laya' | 'kokoro' | 'qwen-tts' | 'diffusers' | 'acestep'
   id: string
   displayName: string
   providerModelName: string
@@ -884,6 +884,19 @@ export type HuggingFaceDiscoveryResponse = {
   verifiedForLocalRuntime: boolean
   models: HuggingFaceModel[]
 }
+export type PopularModel = {
+  id: string
+  downloads: number
+  likes: number
+  lastModified?: string | null
+  license?: string | null
+  gated: boolean
+  url: string
+  runtime?: NonNullable<DeployableModel['runtime']> | null
+  catalogModelId?: string | null
+  reason?: 'adapter' | 'format' | 'newer_engine' | 'no_engine' | null
+}
+export type PopularModels = { kind: string; installable: PopularModel[]; other: PopularModel[] }
 export type ModelRevisionStatus = {
   installationId: string
   providerModelName: string

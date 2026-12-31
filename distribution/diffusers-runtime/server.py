@@ -1,10 +1,11 @@
-"""Revision-pinned SSD-1B Diffusers image runtime (GPU only, single request).
+"""Revision-pinned Diffusers image runtime (Stable Diffusion / SDXL, GPU, single request).
 
-A curated OpenAI-compatible `/v1/images/generations` endpoint. No arbitrary
-repository execution, pickle weight fallback, image edits or variations.
+OpenAI-compatible `/v1/images/generations` for one installed repository. No
+repository code execution, pickle weight fallback, image edits or variations.
 """
 import asyncio
 import base64
+import json
 import os
 import re
 import secrets
@@ -18,13 +19,19 @@ from diffusers import DiffusionPipeline
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from fastapi.responses import JSONResponse
-from contract import MODEL_ID, validate_parameters, png_matches_request
+from contract import (DEFAULT_MODEL_ID, check_config, defaults, png_matches_request,
+                      validate_parameters, weight_variant)
 
 
+MODEL_ID = os.environ.get("DIFFUSERS_MODEL_ID", DEFAULT_MODEL_ID)
+# CPU exists so the adapter can be exercised with a tiny model; the Agent always runs it on an NVIDIA GPU.
+DEVICE = os.environ.get("DIFFUSERS_DEVICE", "cuda")
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", MODEL_ID):
+    raise RuntimeError("DIFFUSERS_MODEL_ID must be a Hugging Face repository ID")
 MODEL_SHA = os.environ.get("DIFFUSERS_MODEL_REVISION", "")
 if not re.fullmatch(r"[a-f0-9]{40}", MODEL_SHA):
     raise RuntimeError("Diffusers requires an Agent-pinned 40-character revision SHA")
-MODEL_ROOT = Path("/root/.cache/huggingface/hub/models--segmind--SSD-1B/snapshots") / MODEL_SHA
+MODEL_ROOT = Path("/root/.cache/huggingface/hub") / ("models--" + MODEL_ID.replace("/", "--")) / "snapshots" / MODEL_SHA
 _engine = None
 _gate = asyncio.Semaphore(1)
 
@@ -38,7 +45,8 @@ class ImageRequest(BaseModel):
     quality: str = Field(default="standard", max_length=32)
     response_format: str = Field(default="b64_json", max_length=32)
     negative_prompt: str | None = Field(default=None, max_length=1000)
-    steps: int = Field(default=20, ge=1, le=30)
+    steps: int | None = Field(default=None, ge=1, le=50)
+    guidance_scale: float | None = Field(default=None, ge=0, le=20)
     seed: int | None = Field(default=None, ge=0, le=2147483647)
 
 
@@ -47,7 +55,8 @@ def validate_request(req: ImageRequest) -> None:
         validate_parameters(model=req.model, prompt=req.prompt, size=req.size,
                             n=req.n, quality=req.quality,
                             response_format=req.response_format, steps=req.steps,
-                            negative_prompt=req.negative_prompt, seed=req.seed)
+                            negative_prompt=req.negative_prompt, seed=req.seed,
+                            guidance_scale=req.guidance_scale, expected_model=MODEL_ID)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -57,13 +66,17 @@ def validate_request(req: ImageRequest) -> None:
 def _create_image(req: ImageRequest) -> bytes:
     width, height = map(int, req.size.split("x"))
     # Unseeded requests must not repeat the same default torch generator seed.
-    generator = torch.Generator(device="cuda").manual_seed(
+    generator = torch.Generator(device=DEVICE).manual_seed(
         req.seed if req.seed is not None else secrets.randbelow(2**31))
+    steps, guidance = defaults(MODEL_ID)
+    options = {}
+    if req.guidance_scale is not None or guidance is not None:
+        options["guidance_scale"] = req.guidance_scale if req.guidance_scale is not None else guidance
     with torch.inference_mode():
         output = _engine(
             prompt=req.prompt, negative_prompt=req.negative_prompt,
-            width=width, height=height, num_inference_steps=req.steps,
-            num_images_per_prompt=1, generator=generator,
+            width=width, height=height, num_inference_steps=req.steps or steps,
+            num_images_per_prompt=1, generator=generator, **options,
         )
     if len(output.images) != 1:
         raise RuntimeError("Diffusers did not return exactly one generated image")
@@ -81,25 +94,29 @@ def _create_image(req: ImageRequest) -> bytes:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     global _engine
-    if not torch.cuda.is_available():
-        raise RuntimeError("This curated image runtime requires an operational NVIDIA CUDA GPU")
+    if DEVICE == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("This image runtime requires an operational NVIDIA CUDA GPU")
     if not (MODEL_ROOT / "model_index.json").is_file():
         raise RuntimeError("Pinned Diffusers model snapshot not installed by Node Agent")
+    check_config(json.loads((MODEL_ROOT / "model_index.json").read_text(encoding="utf-8")))
+    variant = weight_variant([path.relative_to(MODEL_ROOT).as_posix()
+                              for path in MODEL_ROOT.rglob("*") if path.is_file()])
     _engine = await asyncio.to_thread(
         DiffusionPipeline.from_pretrained, str(MODEL_ROOT),
-        torch_dtype=torch.float16, use_safetensors=True,
-        local_files_only=True,
+        torch_dtype=torch.float16 if DEVICE == "cuda" else torch.float32, use_safetensors=True,
+        local_files_only=True, variant=variant or None,
     )
-    _engine.to("cuda")
+    _engine.to(DEVICE)
     # Readiness must prove inference, rather than a container listening on a port.
     await asyncio.to_thread(_create_image, ImageRequest(
         model=MODEL_ID, prompt="a plain red square", size="512x512", steps=1))
     yield
     _engine = None
-    torch.cuda.empty_cache()
+    if DEVICE == "cuda":
+        torch.cuda.empty_cache()
 
 
-app = FastAPI(title="LlmProxy Diffusers SSD-1B adapter (experimental)", lifespan=lifespan)
+app = FastAPI(title="LlmProxy Diffusers adapter (experimental)", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -107,7 +124,7 @@ async def health():
     if _engine is None:
         raise HTTPException(503, "GPU model is not ready")
     return {"status": "ok", "model": MODEL_ID, "revision": MODEL_SHA,
-            "device": "cuda", "mode": "images"}
+            "device": DEVICE, "mode": "images"}
 
 
 @app.get("/v1/models")

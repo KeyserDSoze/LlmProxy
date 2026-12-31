@@ -1,4 +1,8 @@
-# Managed image generation: experimental Diffusers SSD-1B
+# Managed image generation: experimental Diffusers
+
+The `diffusers` engine serves any **Stable Diffusion or Stable Diffusion XL** repository in the Diffusers layout with safetensors weights (*Install custom Diffusers model*, see `docs/model-kinds.md`); other pipelines and repository code are refused. SSD-1B below is the curated profile. Models with `turbo` or `lightning` in their name default to 4 steps without guidance, others to 20 steps; `steps` (1–50), `guidance_scale` (0–20), `negative_prompt` and `seed` can be sent. The image is `llmproxy-diffusers:0.2` (the former `llmproxy-diffusers-ssd1b:0.1` stays on disk until removed). Checked on CPU with tiny SD and SDXL repositories; not on a GPU.
+
+## Curated profile: SSD-1B
 
 Initial real-runtime implementation for issue #25. Curated checkpoint:
 [segmind/SSD-1B](https://huggingface.co/segmind/SSD-1B), with **Apache-2.0**
@@ -20,7 +24,7 @@ alias. Curated supported parameters:
 - `n`: exactly 1
 - `response_format`: `b64_json` only (returns actual PNG)
 - `quality`: `standard` only
-- `steps`: 1–30, 20 default
+- `steps`: 1–50, 20 default; `guidance_scale`: 0–20, optional
 - `negative_prompt`: optional, 1000 chars max; `seed`: optional int
 - one in-flight generation per runtime; PNG hard limit 8 MiB
 

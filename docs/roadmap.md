@@ -55,6 +55,9 @@
 - [ ] Sign release assets (cosign) and refuse Agent downgrades.
 - [x] Route-level authorization test (`EndpointAuthorizationContractTests`: every `/api/admin` route has a policy, changes need `AdminWrite`, `/api/me` needs `SelfService`, anything else must be in a reviewed allow-list).
 - [x] One workspace per model kind (text, images, TTS, STT, streaming voice, embeddings, System One), compact paginated Jobs table, `POST /v1/embeddings`, `GET /v1/realtime` relay.
+- [x] Custom Hugging Face installs for speech (Qwen3-TTS), images (SD/SDXL) and transcription (CTranslate2 Whisper), and a top 10 by downloads per kind (`docs/model-kinds.md`).
+- [ ] On the Spark: build `qwen-tts`, run VoiceDesign and Base for real, measure memory and time per sentence for batch generation; build and generate with a custom SDXL.
+- [ ] Let the Agent relay carry request bodies above 4 MiB (transcription uploads to an Agent-hosted model are capped there, below the documented 25 MiB).
 - [ ] Validate a realtime runtime (speech-to-speech) on the target hardware and carry WebSocket through the Agent relay.
 - [ ] Measure embedding throughput and recommended slots per curated model on the Spark; add a *Try it* panel per kind (embedding vector length, TTS player, STT upload).
 - [ ] Move System One onto the same workspace pages.

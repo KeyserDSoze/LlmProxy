@@ -41,6 +41,17 @@ public static class NodeModelManagementEndpoints
                 statusCode: StatusCodes.Status503ServiceUnavailable); }
         });
 
+        group.MapGet("/hugging-face/popular", async (
+            string? kind, HuggingFacePopularService popular, CancellationToken token) =>
+        {
+            if (!Enum.TryParse<LlmProxy.Domain.Models.ModelSurface>(kind, out var surface) || !Enum.IsDefined(surface))
+                return Results.BadRequest(new { error = "invalid_model_kind" });
+            try { return Results.Ok(await popular.PopularAsync(surface, token)); }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException)
+            { return Results.Problem("Hugging Face is unavailable; curated catalog remains accessible.",
+                statusCode: StatusCodes.Status503ServiceUnavailable); }
+        });
+
         group.MapGet("/hugging-face/inspect", async (
             string repository, HuggingFaceRepositoryInspector inspector, CancellationToken token) =>
         {
@@ -129,7 +140,7 @@ public static class NodeModelManagementEndpoints
             HuggingFaceRepositoryInspector inspector, CancellationToken token) =>
         {
             if (string.IsNullOrWhiteSpace(providerModelName) || providerModelName.Length > 400 ||
-                runtime is not ("vllm" or "sglang" or "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep") ||
+                runtime is not ("vllm" or "sglang" or "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep") ||
                 maxModelLen is < 256 or > 10_000_000 || maxOutputTokens is < 1 or > 4096)
                 return Results.BadRequest(new { error = "invalid_capability_lookup" });
             var reference = HuggingFaceRepositoryReference.Parse(providerModelName);
@@ -410,7 +421,7 @@ public static class NodeModelManagementEndpoints
             var descriptor = ResolveDescriptor(catalogId, request);
             if (request.StartAfterInstall && catalogId == "custom")
                 return Results.BadRequest(new { error = "custom_autostart_not_supported" });
-            if (descriptor?.Runtime is "laya" or "kokoro" or "diffusers" or "acestep" &&
+            if (descriptor?.Runtime is "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep" &&
                 (request.MaxModelLen is not null || request.MaxOutputTokens is not null ||
                  request.KvCacheDtype is not null || request.CpuOffloadGiB is not null ||
                  request.ExtraArguments is { Count: > 0 } ||
@@ -466,7 +477,7 @@ public static class NodeModelManagementEndpoints
                     descriptor.Id,
                     descriptor.ProviderModelName,
                     request.Port,
-                    runtime is "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep" ? 1 : (request.TensorParallelSize ?? Math.Max(1, compatibility.SuggestedTensorParallelSize)),
+                    runtime is "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep" ? 1 : (request.TensorParallelSize ?? Math.Max(1, compatibility.SuggestedTensorParallelSize)),
                     LaunchArguments(descriptor, request),
                     runtime,
                     request.MaxNumSeqs,
@@ -500,7 +511,7 @@ public static class NodeModelManagementEndpoints
             var descriptor = ResolveDescriptor(catalogId, request);
             if (request.StartAfterInstall && catalogId == "custom")
                 return Results.BadRequest(new { error = "custom_autostart_not_supported" });
-            if (descriptor?.Runtime is "laya" or "kokoro" or "diffusers" or "acestep" &&
+            if (descriptor?.Runtime is "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep" &&
                 (request.MaxModelLen is not null || request.MaxOutputTokens is not null ||
                  request.KvCacheDtype is not null || request.CpuOffloadGiB is not null ||
                  request.ExtraArguments is { Count: > 0 } ||
@@ -547,7 +558,7 @@ public static class NodeModelManagementEndpoints
                 if (!request.Force && compatibility.Status == "insufficient")
                     return Results.BadRequest(new { error = "hardware_insufficient", compatibility });
                 var payload = new AgentInstallRequest(descriptor.Id, descriptor.ProviderModelName,
-                    request.Port, runtime is "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep" ? 1 : (request.TensorParallelSize ?? Math.Max(1, compatibility.SuggestedTensorParallelSize)),
+                    request.Port, runtime is "llama.cpp" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep" ? 1 : (request.TensorParallelSize ?? Math.Max(1, compatibility.SuggestedTensorParallelSize)),
                     LaunchArguments(descriptor, request), runtime, request.MaxNumSeqs, request.MaxModelLen,
                     runtime == "vllm" ? request.KvCacheDtype : null,
                     runtime == "vllm" ? request.CpuOffloadGiB : null, request.PublicName, request.GpuDevices, request.MaxOutputTokens,
@@ -1375,6 +1386,7 @@ public static class NodeModelManagementEndpoints
     internal static string SurfaceOf(ModelInstallJob job, string? declarationJson)
     {
         if (DeployableModelCatalog.Find(job.Request.CatalogModelId) is { } curated) return curated.Surface.ToString();
+        if (MediaSurfaceOf(job.Request.Runtime) is { } media) return media.ToString();
         try
         {
             var declared = declarationJson is null ? null : JsonSerializer.Deserialize<ModelPropertyResolver.DeclaredProperties>(declarationJson, DeclarationJson);
@@ -1449,13 +1461,22 @@ public static class NodeModelManagementEndpoints
         { return null; }
     }
 
-    private static DeployableModelDescriptor? ResolveDescriptor(string catalogId, InstallManagedModelRequest request)
+    /// <summary>The engines whose adapter serves any repository of its family; the engine alone says what kind of model it is.</summary>
+    private static LlmProxy.Domain.Models.ModelSurface? MediaSurfaceOf(string? runtime) => runtime switch
+    {
+        "qwen-tts" => LlmProxy.Domain.Models.ModelSurface.SpeechSynthesis,
+        "diffusers" => LlmProxy.Domain.Models.ModelSurface.ImageGeneration,
+        "faster-whisper" => LlmProxy.Domain.Models.ModelSurface.AudioTranscription,
+        _ => null
+    };
+
+    internal static DeployableModelDescriptor? ResolveDescriptor(string catalogId, InstallManagedModelRequest request)
     {
         if (catalogId != "custom") return DeployableModelCatalog.Find(catalogId);
         // Explicit Admin-only unsafe/unknown-hardware opt-in. No arbitrary repository URLs or shell.
         if (!request.Force || string.IsNullOrWhiteSpace(request.PublicName) ||
             request.PublicName.Length > 160 ||
-            request.Runtime is not ("vllm" or "sglang" or "llama.cpp" or "airllm") ||
+            request.Runtime is not ("vllm" or "sglang" or "llama.cpp" or "airllm" or "faster-whisper" or "qwen-tts" or "diffusers") ||
             string.IsNullOrWhiteSpace(request.ProviderModelName) ||
             !System.Text.RegularExpressions.Regex.IsMatch(request.ProviderModelName,
                 @"^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}(:[A-Za-z0-9_.-]{1,50})?$"))
@@ -1463,6 +1484,14 @@ public static class NodeModelManagementEndpoints
         // llama.cpp accepts a bare repo and selects a default quant itself.
         if (request.Runtime != "llama.cpp" && request.ProviderModelName.Contains(':'))
             return null;
+        if (MediaSurfaceOf(request.Runtime) is { } media)
+            return new DeployableModelDescriptor("custom", request.PublicName, request.ProviderModelName,
+                "Custom Hugging Face", "Unverified: review checkpoint license",
+                "https://huggingface.co/" + request.ProviderModelName,
+                0, 0, "Unverified", 0, 0, 0, 0, 0, request.Runtime == "faster-whisper" ? 0 : 1, 1,
+                false, false, ["custom", "unverified"],
+                "Resources, license and output quality have not been verified. Test it before routing production traffic.",
+                request.Runtime, media);
         // An embedding model is a GGUF served by llama.cpp with --embedding; the kind travels with the install declaration.
         var embedding = string.Equals(request.Declared?.Surface, nameof(LlmProxy.Domain.Models.ModelSurface.Embedding), StringComparison.Ordinal);
         if (embedding && request.Runtime != "llama.cpp") return null;
@@ -1478,12 +1507,12 @@ public static class NodeModelManagementEndpoints
             embedding ? ["--embedding"] : null);
     }
 
-    private static string? ResolveRuntime(DeployableModelDescriptor descriptor, string? requested)
+    internal static string? ResolveRuntime(DeployableModelDescriptor descriptor, string? requested)
     {
         var runtime = string.IsNullOrWhiteSpace(requested) ? descriptor.Runtime : requested.Trim();
-        if (descriptor.Runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep")
+        if (descriptor.Runtime is "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep")
             return runtime == descriptor.Runtime ? runtime : null;
-        if (runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep") return null;
+        if (runtime is "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep") return null;
         if (runtime == "llama.cpp")
             return descriptor.Runtime == "llama.cpp" ? runtime : null;
         if (runtime is "vllm" or "sglang" or "airllm")

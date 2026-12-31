@@ -7,8 +7,8 @@ Publishing always lists all registered names of the current kind, even when stop
 | Workspace | Surface (internal) | API | Runtime today | Published properties |
 | --- | --- | --- | --- | --- |
 | Text (chat) | `OpenAi` | `/v1/chat/completions`, `/v1/responses` | vLLM, SGLang, llama.cpp, AirLLM | tools, vision, reasoning, streaming, context, max output |
-| Images | `ImageGeneration` | `/v1/images/generations` | Diffusers (SSD-1B) | n/a |
-| Text to speech | `SpeechSynthesis` | `/v1/audio/speech` | Kokoro (CPU) | n/a |
+| Images | `ImageGeneration` | `/v1/images/generations` | Diffusers: Stable Diffusion and SDXL (NVIDIA GPU, experimental) | n/a |
+| Text to speech | `SpeechSynthesis` | `/v1/audio/speech` | Kokoro (CPU); Qwen3-TTS (NVIDIA GPU, experimental) | n/a |
 | Music | `MusicGeneration` | `/v1/audio/songs` | ACE-Step 1.5 (NVIDIA GPU, experimental) | n/a |
 | Speech to text | `AudioTranscription` | `/v1/audio/transcriptions`, `/v1/audio/translations` | faster-whisper (CPU) | n/a |
 | Voice (streaming) | `Realtime` | `GET /v1/realtime` (WebSocket) | none bundled; any runtime the gateway reaches directly | n/a |
@@ -22,6 +22,26 @@ By default a workspace lists what is running: *Installed* shows running, startin
 A model appears in exactly one workspace, by its kind: installed cards, install jobs, the catalog and Publishing are all filtered, so a System One classifier (Laya) never shows up among the text models and an embedding model never among the voice models. System One's own workspace has the same four tabs plus **Setup** (default classifier and connection of an external service); the old address `/admin/system-one` opens it.
 
 The workspace is selected by `?kind=` in the URL (`/admin/models?kind=Embedding`); a missing or unknown value means Text. *Publishing* lists only the models of the workspace; a checkbox shows every type.
+
+## Your own models from Hugging Face
+
+| Workspace | Button | Engine | Accepted repositories |
+| --- | --- | --- | --- |
+| Text (chat) | *Install custom model* | vLLM, SGLang, llama.cpp, AirLLM | as before: inspected from the Hub, with suggested properties |
+| Embeddings | *Install custom GGUF embedding model* | llama.cpp | GGUF |
+| Text to speech | *Install custom Qwen3-TTS model* | `qwen-tts` | Qwen3-TTS (CustomVoice, VoiceDesign, Base), original or fine-tuned safetensors; no MLX, GGUF or quantized builds |
+| Images | *Install custom Diffusers model* | `diffusers` | `StableDiffusionPipeline` / `StableDiffusionXLPipeline` in the Diffusers folder layout with safetensors weights (`fp16` copy preferred) |
+| Speech to text | *Install custom Whisper model* | `faster-whisper` | CTranslate2 conversions of Whisper (`model.bin` + `config.json`) |
+
+Music, streaming voice and System One have no general engine, so they offer the curated profiles only.
+
+For the three media engines the kind comes from the engine, the profile is fixed (no context, sequences or launch arguments, one GPU for `qwen-tts` and `diffusers`) and the installation needs the licence acknowledgement. **Repository code is never executed and pickle weights are never downloaded**: each adapter has a `contract.py` that lists the files it may fetch and checks the repository's own configuration before anything large is downloaded, so an unsupported repository fails in seconds with the reason on the job. A custom model is *unverified*: its memory need and quality are unknown until you run it.
+
+## Most downloaded on Hugging Face
+
+*Discover & install* shows, above the text search, the **ten most downloaded repositories of that kind that can be installed here**, with the engine that would load each (a curated profile when one exists), and a folded list of popular ones that cannot, with the reason: an add-on such as a LoRA, a packaging no engine reads (MLX, ONNX, Core ML, single-file repacks), an architecture newer than the installed engine, or a family no engine serves. Gated repositories stay listed and say that access must be approved on Hugging Face first. Voice (streaming) and System One have nothing to rank.
+
+`GET /api/admin/model-management/hugging-face/popular?kind=<Surface>` returns `{kind, installable[], other[]}` (`id`, `downloads` of the last 30 days, `likes`, `license`, `gated`, `url`, `runtime`, `catalogModelId`, `reason` = `adapter` | `format` | `newer_engine` | `no_engine`). It reads only public Hub metadata (no token), caches each kind for 10 minutes and answers `503` when the Hub is unreachable. Text asks only for repositories with a chat template. The judgement is made from the file list and configuration, so it is a filter, not a promise: the Agent checks again at install and a start can still fail for memory.
 
 ## Embeddings
 

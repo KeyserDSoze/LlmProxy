@@ -14,6 +14,7 @@ const checks: Array<{ key: CapabilityKey; label: 'cap.chat' | 'cap.tools' | 'cap
 const typedApis: Record<string, { label: string; endpoint: string }> = {
   laya: { label: 'System One', endpoint: '/v1/systemone' },
   kokoro: { label: 'Text to speech', endpoint: '/v1/audio/speech' },
+  'qwen-tts': { label: 'Text to speech', endpoint: '/v1/audio/speech' },
   diffusers: { label: 'Images', endpoint: '/v1/images/generations' },
   'faster-whisper': { label: 'Speech to text', endpoint: '/v1/audio/transcriptions' }
 }

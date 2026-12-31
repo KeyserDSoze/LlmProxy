@@ -1,6 +1,6 @@
 # Runtime engines
 
-An **engine** is the program that runs a model on a server: llama.cpp, vLLM, SGLang, AirLLM, faster-whisper, Kokoro, Diffusers, ACE-Step (songs), Laya. On a node each one is a Docker image. Admin → **Servers & hardware → Engines** shows, per server, which engines are installed, at which version, what uses them, and lets an administrator install, update, uninstall and schedule automatic updates.
+An **engine** is the program that runs a model on a server: llama.cpp, vLLM, SGLang, AirLLM, faster-whisper, Kokoro, Qwen3-TTS, Diffusers, ACE-Step (songs), Laya. On a node each one is a Docker image. Admin → **Servers & hardware → Engines** shows, per server, which engines are installed, at which version, what uses them, and lets an administrator install, update, uninstall and schedule automatic updates.
 
 Model weights are separate from engines (Hugging Face cache, GGUF store). Installing, updating or removing an engine never touches downloaded model files.
 
@@ -12,9 +12,10 @@ Model weights are separate from engines (Hugging Face cache, GGUF store). Instal
 | `llama.cpp` | pulled | `ghcr.io/ggml-org/llama.cpp:server-cuda` | Text (chat), Embeddings |
 | `sglang` | pulled | `lmsysorg/sglang:latest` | Text (chat) |
 | `airllm` | built | `llmproxy-airllm:0.3` | Text (chat), experimental |
-| `faster-whisper` | built | `llmproxy-faster-whisper:0.1` | Speech to text |
+| `faster-whisper` | built | `llmproxy-faster-whisper:0.2` | Speech to text |
 | `kokoro` | built | `llmproxy-kokoro:0.1` | Text to speech |
-| `diffusers` | built | `llmproxy-diffusers-ssd1b:0.1` | Images |
+| `qwen-tts` | built | `llmproxy-qwen-tts:0.1` | Text to speech |
+| `diffusers` | built | `llmproxy-diffusers:0.2` | Images |
 | `laya` | built | `llmproxy-laya:0.1` | System One |
 
 *Pulled* engines come from a registry (`docker pull`). *Built* engines are adapters shipped inside the Agent release and built on the server (`docker build --pull`, ARM64 recipe where one exists). The image names follow the Agent options (`DockerImage`, `LlamaCppDockerImage`, `SglangDockerImage`); the inventory resolves them with the same function the model runtime uses, so "installed" cannot disagree with what a model would start.

@@ -8,18 +8,20 @@ OpenAI-compatible public routes `POST /v1/audio/transcriptions` and `/v1/audio/t
 
 ## Available curated checkpoints
 
+Any other CTranslate2 conversion of Whisper (for example `large-v3-turbo`) installs through *Install custom Whisper model*; the files are checked before download and the image is `llmproxy-faster-whisper:0.2`.
+
 - `Systran/faster-whisper-tiny` — `whisper-tiny-cpu`
 - `Systran/faster-whisper-base` — `whisper-base-cpu`
 - `Systran/faster-whisper-small` — `whisper-small-cpu`
 
-Source/checkpoint license is reported as MIT by Hugging Face. These are converted CTranslate2 Whisper repositories; do not use a generic Chat checkpoint with this runtime. The Node Agent accepts only matching catalog ID and repository ID; it does not run arbitrary user-provided code or shell commands. Models may be multilingual, and translation produces **English output only**.
+Source/checkpoint license is reported as MIT by Hugging Face. These are converted CTranslate2 Whisper repositories; do not use a generic Chat checkpoint with this runtime. A curated profile accepts only its own repository; a custom one must be a CTranslate2 Whisper repository. The Node Agent never runs repository code or shell commands. Models may be multilingual, and translation produces **English output only**.
 
 ### Operator path
 
 1. Update the LLMProxy gateway and registered Linux Node Agent to the release containing the runtime adapter. **Updating the gateway alone does not install the new Agent bundle.**
 2. Admin → **Install & manage models** → select your machine (Spark x64/ARM64 or another managed node).
 3. Find the Whisper Tiny/Base/Small **AudioTranscription** profile, inspect memory/disk, click Install. The dialog deliberately has **no Chat token, KV-cache, GPU selection, or tensor-parallel settings**.
-4. Await Agent's persistent download job. Agent builds a versioned `llmproxy-faster-whisper:0.1` CPU image, downloads checkpoint files by Hugging Face revision and retains them in the shared cache.
+4. Await Agent's persistent download job. Agent builds a versioned `llmproxy-faster-whisper:0.2` CPU image, downloads checkpoint files by Hugging Face revision and retains them in the shared cache.
 5. Start. The adapter preloads the local downloaded model and becomes healthy only after successful load. Confirm health / activate for routing and exercise the audio endpoints with real input; **a 200 from /health does not prove accuracy or performance**.
 6. Stop/remove through Admin. Cache stays intact for reuse. New Agent startup `--restart unless-stopped` policy applies while manually stopped containers remain stopped.
 

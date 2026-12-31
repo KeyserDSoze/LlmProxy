@@ -30,7 +30,8 @@ public static class MultimodalEndpoints
     /// <param name="JsonKeepAlive">The answer is JSON, so spaces can keep a reverse proxy from cutting a slow request (binary audio cannot).</param>
     private sealed record Endpoint(string Path, ModelSurface Surface, string Metric, bool Multipart, int TimeoutMinutes, int MaxJsonBytes = MaxJsonBytes, bool JsonKeepAlive = false);
     private static readonly Endpoint Image = new("/v1/images/generations", ModelSurface.ImageGeneration, "image_generation", false, 20, JsonKeepAlive: true);
-    private static readonly Endpoint Speech = new("/v1/audio/speech", ModelSurface.SpeechSynthesis, "audio_speech", false, 10);
+    // A voice cloning request carries its sample in the body; 4 MiB is also the most the Agent relay forwards.
+    private static readonly Endpoint Speech = new("/v1/audio/speech", ModelSurface.SpeechSynthesis, "audio_speech", false, 10, 4 * 1024 * 1024);
     // A song is rendered in one call (minutes on a GPU) and comes back as a binary audio file.
     private static readonly Endpoint Song = new("/v1/audio/songs", ModelSurface.MusicGeneration, "audio_song", false, 30);
     private static readonly Endpoint Transcription = new("/v1/audio/transcriptions", ModelSurface.AudioTranscription, "audio_transcription", true, 20, JsonKeepAlive: true);
@@ -206,12 +207,11 @@ public static class MultimodalEndpoints
                     await FailAsync(context, status, error, "encoding_format must be float or base64.");
                     return;
                 }
-                if (endpoint == Speech && (json["input"] is not JsonValue input ||
-                    !input.TryGetValue<string>(out var speechText) || string.IsNullOrWhiteSpace(speechText) ||
-                    speechText.Length > 4096 || json["voice"] is null))
+                if (endpoint == Speech && !SpeechRequest.IsValid(json))
                 {
                     status = 400; error = "invalid_speech_request";
-                    await FailAsync(context, status, error, "Speech requests require input (up to 4096 characters) and a voice.");
+                    await FailAsync(context, status, error,
+                        "Speech requests require input (up to 4096 characters) and a voice, or instructions, task_type or ref_audio for models that choose the voice that way.");
                     return;
                 }
             }

@@ -45,12 +45,12 @@ test('image generation shows the picture and the call summary', async ({ page })
       body: JSON.stringify({ data: [{ b64_json: Buffer.from(png).toString('base64') }] }) })
   })
   await page.goto('/admin/playground?tab=image')
-  await page.getByLabel('Image size').selectOption('256x256')
+  await page.getByLabel('Image size').selectOption('768x768')
   await page.getByRole('button', { name: 'Run image test' }).click()
 
   await expect(page.getByAltText('Generated image')).toBeVisible()
   await expect(page.getByText('req-image-1')).toBeVisible()
-  expect(body).toMatchObject({ model: 'ssd-demo', size: '256x256', n: 1, response_format: 'b64_json' })
+  expect(body).toMatchObject({ model: 'ssd-demo', size: '768x768', n: 1, response_format: 'b64_json' })
 })
 
 test('text to speech returns a player', async ({ page }) => {

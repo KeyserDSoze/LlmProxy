@@ -35,6 +35,18 @@ jobs:
           python3 -m py_compile distribution/airllm-runtime/server.py
           python3 -m py_compile distribution/kokoro-runtime/server.py distribution/diffusers-runtime/server.py distribution/diffusers-runtime/contract.py
           python3 -m unittest discover -s tests/runtime -p 'test_diffusers_contract.py' -v
+          python3 -m py_compile distribution/qwen-tts-runtime/server.py distribution/qwen-tts-runtime/contract.py
+          python3 -m py_compile distribution/faster-whisper-runtime/contract.py
+          python3 -m unittest discover -s tests/runtime -p 'test_media_contracts.py' -v
+          test -s distribution/qwen-tts-runtime/Dockerfile
+          test -s distribution/qwen-tts-runtime/Dockerfile.arm64
+          grep -F 'distribution/qwen-tts-runtime' .github/workflows/container.yml >/dev/null
+          # Every adapter folder in the Agent bundle must also be copied by a fresh install.
+          for adapter in distribution/*-runtime; do
+            name="$(basename "$adapter" -runtime)"
+            grep -Eq "(for runtime in [^;]*\b${name}\b|/${name}-runtime)" distribution/install-node-agent.sh ||
+              { echo "install-node-agent.sh does not copy ${name}-runtime" >&2; exit 1; }
+          done
           python3 -m py_compile distribution/acestep-runtime/server.py distribution/acestep-runtime/contract.py
           python3 -m unittest discover -s tests/runtime -p 'test_acestep_contract.py' -v
           python3 -m venv "$RUNNER_TEMP/acestep-venv"

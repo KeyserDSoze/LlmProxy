@@ -1,4 +1,4 @@
-import type { ModelCapabilityProfile, HuggingFaceDiscoveryResponse, HuggingFaceAccessStatus, HuggingFaceInspectionResponse, ModelRevisionStatus, NodeResourceSnapshot, GgufVariant, CorsSettings } from './types'
+import type { ModelCapabilityProfile, HuggingFaceDiscoveryResponse, PopularModels, HuggingFaceAccessStatus, HuggingFaceInspectionResponse, ModelRevisionStatus, NodeResourceSnapshot, GgufVariant, CorsSettings } from './types'
 import { readChatTestStream, type ChatTestProgress } from './chatTestStream'
 import type { EngineJob, EnginePolicy, EngineUpdateCheck, EnginesOverview, SuggestedModelProperties, ModelProperties, AdminOperation, CapacityRequest, ModelVerification, ModelRouteDiagnosis, ModelStartJob, ModelInstallJob, AgentDownloads, ManagedBenchmarkJob, AgentPairingInvitation, AgentRecoverySecret, PairedNodeStatus, ModelManagementOverview, ProductUpdateOverview, ProductUpdatePolicy, UpdateJobStatus } from './types'
 import type { AdminSession, AdminTestResult, ApiCredential, AuditEvent, CapacityProfileInput, CapacitySnapshot, ContentLogCleanupResult, ContentLogDetail, ContentLogPage, ContentLogSettings, ContentLogSummary, CreatedApiCredential, Deployment, DeploymentPerformanceSnapshot, GovernanceCredential, IdentityUserSummary, MetricsSummary, Model, Node, NodeConnectionTest, NodeHardwareMetricsSnapshot, NodeMaintenanceResponse, NodeMaintenanceStatus, NodeRuntimeMetricsSnapshot, Overview, PlatformUser, PlatformUserAccessSettings, RateLimitPolicy, RequestMetric, RevealedApiCredential, RoutingSettings, RoutingTuningSettings, SystemOneStatus, UsageGroup, UsageGroupRateLimitPolicy, UsageReport, UserRateLimitPolicy, UserUsageSummary } from './types'
@@ -341,6 +341,8 @@ export const api = {
     request<{ success: boolean; code: string }>(`/api/admin/model-management/nodes/${nodeId}/prepare`, { method: 'POST' }),
   discoverHuggingFaceModels: (search: string, sort: 'trending' | 'downloads' | 'recent', limit = 20) =>
     request<HuggingFaceDiscoveryResponse>(`/api/admin/model-management/hugging-face?search=${encodeURIComponent(search)}&sort=${sort}&limit=${limit}`),
+  popularHuggingFaceModels: (kind: string) =>
+    request<PopularModels>(`/api/admin/model-management/hugging-face/popular?kind=${encodeURIComponent(kind)}`),
   huggingFaceGgufVariants: (repository: string) =>
     request<{ repository: string; variants: GgufVariant[] }>(
       `/api/admin/model-management/hugging-face/gguf-variants?repository=${encodeURIComponent(repository)}`),

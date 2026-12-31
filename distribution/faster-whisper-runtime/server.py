@@ -1,6 +1,6 @@
 """One-process, CPU-first OpenAI STT/translation adapter for CTranslate2 Whisper.
 
-The Agent supplies an allowlisted repository and its pinned downloaded SHA.
+The Agent supplies a CTranslate2 Whisper repository and its pinned downloaded SHA.
 This API cannot generate speech, images or Chat completions.
 """
 import asyncio
@@ -16,13 +16,8 @@ from faster_whisper import WhisperModel
 MODEL_ID = os.environ.get("WHISPER_MODEL_ID", "")
 MODEL_SHA = os.environ.get("WHISPER_MODEL_REVISION") or None
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
-_ALLOWED_MODELS = frozenset({
-    "Systran/faster-whisper-tiny",
-    "Systran/faster-whisper-base",
-    "Systran/faster-whisper-small",
-})
-if MODEL_ID not in _ALLOWED_MODELS:
-    raise RuntimeError("Unsupported Whisper model; select a curated checkpoint.")
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", MODEL_ID):
+    raise RuntimeError("WHISPER_MODEL_ID must be a Hugging Face repository ID")
 if MODEL_SHA is not None and not re.fullmatch(r"[a-f0-9]{40}", MODEL_SHA):
     raise RuntimeError("The local model revision must be a pinned commit SHA.")
 

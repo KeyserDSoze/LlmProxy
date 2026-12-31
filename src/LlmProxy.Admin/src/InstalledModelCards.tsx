@@ -10,7 +10,7 @@ import type { AdminOperation, FamilyProfileInfo, ManagedInstallation, ModelRevis
 
 export type InstalledAction = 'start' | 'activate' | 'stop' | 'forceStop' | 'remove'
 
-const typedRuntimes = ['faster-whisper', 'laya', 'kokoro', 'diffusers', 'acestep']
+const typedRuntimes = ['faster-whisper', 'laya', 'kokoro', 'qwen-tts', 'diffusers', 'acestep']
 
 type CardState = { tone: 'success' | 'neutral' | 'info' | 'danger'; label: TranslationKey }
 
@@ -134,7 +134,7 @@ export default function InstalledModelCards({ nodeId, installations, startJobs, 
             <code>{item.surface === 'Realtime' ? 'GET' : 'POST'} {endpoint}</code>
             <CopyButton className="secondary compact" value={window.location.origin + endpoint}>
               {t('catalog.copyEndpoint')}</CopyButton>
-            <CopyButton className="secondary compact" title={t('catalog.copyCurlHelp')} value={managedCurlExample(item.runtime, name, window.location.origin, item.surface)}>
+            <CopyButton className="secondary compact" title={t('catalog.copyCurlHelp')} value={managedCurlExample(item.runtime, name, window.location.origin, item.surface, item.providerModelName)}>
               {t('catalog.copyCurl')}</CopyButton>
           </span>
         </div>
@@ -198,6 +198,7 @@ function typedRuntimeSummary(runtime?: string) {
   return runtime === 'faster-whisper' ? 'Audio input ≤25 MiB' :
     runtime === 'laya' ? 'Typed English classifier' :
     runtime === 'kokoro' ? 'English voice af_heart · WAV' :
+    runtime === 'qwen-tts' ? 'Speech · mp3, wav, flac' :
     runtime === 'acestep' ? 'Song 10–600 s · mp3, wav, flac, opus' : 'NVIDIA PNG · 512–1024'
 }
 
@@ -208,7 +209,8 @@ export function managedPublicEndpoint(runtime: string | undefined, model: string
   if (surface === 'Realtime') return '/v1/realtime?model=' + encodeURIComponent(model)
   switch (runtime) {
     case 'laya': return '/v1/systemone/' + encodeURIComponent(model)
-    case 'kokoro': return '/v1/audio/speech'
+    case 'kokoro':
+    case 'qwen-tts': return '/v1/audio/speech'
     case 'diffusers': return '/v1/images/generations'
     case 'acestep': return '/v1/audio/songs'
     case 'faster-whisper': return '/v1/audio/transcriptions'
@@ -217,7 +219,8 @@ export function managedPublicEndpoint(runtime: string | undefined, model: string
 }
 
 /** Ready-to-copy public API examples. Use the logical alias, never upstream HF name. */
-export function managedCurlExample(runtime: string | undefined, model: string, origin: string, surface?: string | null): string {
+export function managedCurlExample(runtime: string | undefined, model: string, origin: string, surface?: string | null,
+  providerModelName?: string | null): string {
   const endpoint = managedPublicEndpoint(runtime, model, surface)
   if (surface === 'Realtime')
     return `websocat -H "Authorization: Bearer $LLMPROXY_API_KEY" ${shellQuote(origin.replace(/^http/, 'ws') + endpoint)}`
@@ -235,6 +238,12 @@ export function managedCurlExample(runtime: string | undefined, model: string, o
     case 'kokoro':
       return json({ model, input: 'Hello from LLMProxy.', voice: 'af_heart',
         response_format: 'wav' }) + ' --output speech.wav'
+    case 'qwen-tts':
+      // How the voice is chosen depends on the Qwen3-TTS variant, which the repository name says.
+      return json({ model, input: 'Hello from LLMProxy.', response_format: 'wav',
+        ...(/voicedesign/i.test(providerModelName ?? '') ? { instructions: 'A calm, elderly man with a hoarse voice', language: 'English' }
+          : /base/i.test(providerModelName ?? '') ? { ref_audio: '<base64 of a short voice sample>', ref_text: '<what the sample says>' }
+            : { voice: 'ryan' }) }) + ' --output speech.wav'
     case 'acestep':
       return json({ model, title: 'Evening Tide', style: 'warm acoustic pop, 90 BPM, female vocal',
         lyrics: '[Verse]\nThe lights come on along the shore', duration: 60, response_format: 'mp3' }) + ' --output song.mp3'

@@ -226,6 +226,18 @@ export const node1Overview = () => ({
   agentAvailable: true, inventoryStale: false, agentError: null, hardware: hardwareInventory, catalog: [...catalog], installations: [...installations]
 })
 
+const popular = (id: string, downloads: number, extra: object) =>
+  ({ id, downloads, likes: 120, license: 'apache-2.0', gated: false, url: 'https://huggingface.co/' + id, ...extra })
+/** What the ranking endpoint answers: installable repositories with their engine, and popular ones with the reason they cannot run. */
+export function popularModels(kind: string) {
+  if (kind === 'SpeechSynthesis') return { kind, installable: [
+    popular('Qwen/Qwen3-TTS-12Hz-1.7B-Base', 4846347, { runtime: 'qwen-tts' }),
+    popular('someone/qwen3-tts-italian', 15453, { runtime: 'qwen-tts' })
+  ], other: [popular('coqui/XTTS-v2', 4632875, { reason: 'no_engine' })] }
+  if (kind === 'OpenAi') return { kind, installable: [popular('Qwen/Qwen3-14B', 10244871, { runtime: 'vllm' })], other: [] }
+  return { kind, installable: [], other: [] }
+}
+
 export async function installMockAdmin(page: Page) {
   await page.route('**/api/**', async route => {
     const request = route.request()
@@ -323,6 +335,7 @@ export async function installMockAdmin(page: Page) {
       hubContextTokens: 131072,
       properties: { streaming: true, tools: true, vision: true, reasoning: true, contextWindow: 32768, maxOutputTokens: 8192 }
     })
+    if (path === '/api/admin/model-management/hugging-face/popular') return json(route, popularModels(url.searchParams.get('kind') ?? 'OpenAi'))
     if (path === '/api/admin/model-management/hugging-face/gguf-variants') return json(route, {
       repository: url.searchParams.get('repository'),
       variants: [{ quantization: 'Q4_K_M', fileName: 'Muse-Glimmer-30B-Q4_K_M.gguf', parts: 1, sizeBytes: 18_600_000_000 }, { quantization: 'Q8_0', fileName: 'Muse-Glimmer-30B-Q8_0.gguf', parts: 2, sizeBytes: 32_500_000_000 }]

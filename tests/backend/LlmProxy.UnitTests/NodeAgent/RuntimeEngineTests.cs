@@ -201,6 +201,7 @@ public sealed class RuntimeEngineTests
     [Theory]
     [InlineData("airllm", true, "Dockerfile.arm64")]
     [InlineData("diffusers", true, "Dockerfile.arm64")]
+    [InlineData("qwen-tts", true, "Dockerfile.arm64")]
     [InlineData("acestep", true, "Dockerfile.arm64")]
     [InlineData("acestep", false, "Dockerfile")]
     [InlineData("faster-whisper", true, "Dockerfile")]

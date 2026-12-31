@@ -27,7 +27,7 @@ public static class ManagedRuntimeProfiles
             throw new ArgumentException("catalogModelId is required and must be at most 200 characters.");
         if (string.IsNullOrWhiteSpace(request.ProviderModelName) || request.ProviderModelName.Length > 300)
             throw new ArgumentException("providerModelName is required and must be at most 300 characters.");
-        if (request.Runtime is not ("vllm" or "llama.cpp" or "sglang" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep"))
+        if (request.Runtime is not ("vllm" or "llama.cpp" or "sglang" or "airllm" or "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep"))
             throw new ArgumentException("Unsupported runtime. Only vllm, llama.cpp, sglang and experimental airllm are managed.");
         if (request.TensorParallelSize < 1 || request.TensorParallelSize > 64)
             throw new ArgumentOutOfRangeException(nameof(request.TensorParallelSize));
@@ -88,16 +88,16 @@ public static class ManagedRuntimeProfiles
             if (!Regex.IsMatch(request.ProviderModelName, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
                 throw new ArgumentException("AirLLM requires a valid Hugging Face repository ID.");
         }
+        // An operator's own repository, on the engines whose adapter can load any model of its family.
+        var custom = request.CatalogModelId == "custom" && request.Runtime is "faster-whisper" or "qwen-tts" or "diffusers";
+        if (custom && !Regex.IsMatch(request.ProviderModelName, @"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$"))
+            throw new ArgumentException("A custom media model needs a Hugging Face repository ID (org/model).");
         if (request.Runtime == "faster-whisper")
         {
-            if (request.CatalogModelId is not ("whisper-tiny-cpu" or "whisper-base-cpu" or "whisper-small-cpu") ||
-                request.ProviderModelName is not ("Systran/faster-whisper-tiny" or "Systran/faster-whisper-base" or "Systran/faster-whisper-small") ||
-                (request.CatalogModelId switch {
-                    "whisper-tiny-cpu" => request.ProviderModelName != "Systran/faster-whisper-tiny",
-                    "whisper-base-cpu" => request.ProviderModelName != "Systran/faster-whisper-base",
-                    "whisper-small-cpu" => request.ProviderModelName != "Systran/faster-whisper-small",
-                    _ => true
-                }))
+            if (!custom && (request.CatalogModelId, request.ProviderModelName) is not (
+                    ("whisper-tiny-cpu", "Systran/faster-whisper-tiny") or
+                    ("whisper-base-cpu", "Systran/faster-whisper-base") or
+                    ("whisper-small-cpu", "Systran/faster-whisper-small")))
                 throw new ArgumentException("Whisper runtime only allows matching curated CTranslate2 checkpoints.");
             if (request.TensorParallelSize != 1 || request.GpuDevices is not null ||
                 request.MaxNumSeqs is not null and not 1 ||
@@ -107,15 +107,18 @@ public static class ManagedRuntimeProfiles
                 throw new ArgumentException("CPU Whisper runtime accepts no Chat/GPU/token settings; concurrency is one.");
         }
         // Non-Chat profiles are intentionally allowlisted; arbitrary runtime code is forbidden.
-        if (request.Runtime is "laya" or "kokoro" or "diffusers" or "acestep")
+        if (request.Runtime is "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep")
         {
-            var expected = request.Runtime switch {
-                "laya" => ("laya-english-cpu", "convaiinnovations/laya"),
-                "kokoro" => ("kokoro-english-cpu", "hexgrad/Kokoro-82M"),
-                "acestep" => ("ace-step-1-5-music", "ACE-Step/Ace-Step1.5"),
-                _ => ("ssd-1b-image", "segmind/SSD-1B")
-            };
-            if (request.CatalogModelId != expected.Item1 || request.ProviderModelName != expected.Item2)
+            var curated = (request.Runtime, request.CatalogModelId, request.ProviderModelName) is
+                ("laya", "laya-english-cpu", "convaiinnovations/laya") or
+                ("kokoro", "kokoro-english-cpu", "hexgrad/Kokoro-82M") or
+                ("acestep", "ace-step-1-5-music", "ACE-Step/Ace-Step1.5") or
+                ("diffusers", "ssd-1b-image", "segmind/SSD-1B") or
+                ("qwen-tts", "qwen3-tts-voice-design", "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign") or
+                ("qwen-tts", "qwen3-tts-base", "Qwen/Qwen3-TTS-12Hz-1.7B-Base") or
+                ("qwen-tts", "qwen3-tts-custom-voice", "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice") or
+                ("qwen-tts", "qwen3-tts-custom-voice-0-6b", "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice");
+            if (!curated && !custom)
                 throw new ArgumentException("Managed media runtime requires its matching curated checkpoint.");
             if (request.TensorParallelSize != 1 || request.MaxNumSeqs is not null and not 1 ||
                 request.MaxModelLen is not null || request.MaxOutputTokens is not null ||
@@ -124,11 +127,12 @@ public static class ManagedRuntimeProfiles
                 throw new ArgumentException("Managed media runtime uses a fixed one-worker profile without Chat settings.");
             if ((request.Runtime is "laya" or "kokoro") && request.GpuDevices is not null)
                 throw new ArgumentException("CPU media models cannot select GPUs.");
-            if (request.Runtime is "diffusers" or "acestep" && request.GpuDevices is not null &&
+            if (request.Runtime is "qwen-tts" or "diffusers" or "acestep" && request.GpuDevices is not null &&
                 !Regex.IsMatch(request.GpuDevices, @"^[0-9]{1,2}$"))
-                throw new ArgumentException(request.Runtime == "acestep"
-                    ? "ACE-Step supports only one selected NVIDIA GPU."
-                    : "Diffusers supports only one selected NVIDIA GPU.");
+                throw new ArgumentException(request.Runtime switch {
+                    "acestep" => "ACE-Step supports only one selected NVIDIA GPU.",
+                    "qwen-tts" => "Qwen3-TTS supports only one selected NVIDIA GPU.",
+                    _ => "Diffusers supports only one selected NVIDIA GPU." });
         }
         if (request.Runtime == "llama.cpp")
         {
@@ -222,10 +226,12 @@ public static class ManagedRuntimeProfiles
             "llama.cpp" => options.LlamaCppDockerImage,
             "sglang" => options.SglangDockerImage,
             "airllm" => "llmproxy-airllm:0.3",
-            "faster-whisper" => "llmproxy-faster-whisper:0.1",
+            // A changed adapter gets a new tag: an image already on the server is never rebuilt under the same one.
+            "faster-whisper" => "llmproxy-faster-whisper:0.2",
             "laya" => "llmproxy-laya:0.1",
             "kokoro" => "llmproxy-kokoro:0.1",
-            "diffusers" => "llmproxy-diffusers-ssd1b:0.1",
+            "qwen-tts" => "llmproxy-qwen-tts:0.1",
+            "diffusers" => "llmproxy-diffusers:0.2",
             "acestep" => "llmproxy-acestep:0.1",
             _ => options.DockerImage
         };
@@ -234,7 +240,7 @@ public static class ManagedRuntimeProfiles
         bool? gpuAvailable = null)
     {
         var args = new List<string>();
-        if (record.Runtime is "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep")
+        if (record.Runtime is "airllm" or "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep")
         {
             // Entrypoint in the locally-built, allowlisted serving image.
             // Queued requests must never be mistaken for GPU-parallel inference.

@@ -221,7 +221,7 @@ public sealed class ManagedRuntimeProfilesTests
         var request = new InstallRequest(catalog, repo, null, 1, [], "faster-whisper", 1);
         ManagedRuntimeProfiles.Validate(request);
         Assert.Empty(ManagedRuntimeProfiles.Arguments(ToRecord(request), Options()));
-        Assert.Equal("llmproxy-faster-whisper:0.1", ManagedRuntimeProfiles.Image(ToRecord(request), Options()));
+        Assert.Equal("llmproxy-faster-whisper:0.2", ManagedRuntimeProfiles.Image(ToRecord(request), Options()));
         Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
             request with { CatalogModelId = "whisper-tiny-cpu", ProviderModelName = "random/whisper-cpu" }));
         Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
@@ -263,7 +263,7 @@ public sealed class ManagedRuntimeProfilesTests
         var request = new InstallRequest("ssd-1b-image", "segmind/SSD-1B",
             null, 1, [], "diffusers", 1, GpuDevices: "0");
         ManagedRuntimeProfiles.Validate(request);
-        Assert.Equal("llmproxy-diffusers-ssd1b:0.1", ManagedRuntimeProfiles.Image(ToRecord(request), Options()));
+        Assert.Equal("llmproxy-diffusers:0.2", ManagedRuntimeProfiles.Image(ToRecord(request), Options()));
         Assert.Empty(ManagedRuntimeProfiles.Arguments(ToRecord(request), Options()));
         Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
             request with { ProviderModelName = "untrusted/unsafe-model" }));
@@ -296,6 +296,44 @@ public sealed class ManagedRuntimeProfilesTests
         Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
             request with { TensorParallelSize = 2 }));
     }
+
+    [Theory]
+    [InlineData("qwen3-tts-voice-design", "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign")]
+    [InlineData("qwen3-tts-base", "Qwen/Qwen3-TTS-12Hz-1.7B-Base")]
+    [InlineData("qwen3-tts-custom-voice", "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice")]
+    [InlineData("qwen3-tts-custom-voice-0-6b", "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice")]
+    [InlineData("custom", "someone/qwen3-tts-italian")]
+    public void Qwen_tts_runs_curated_and_custom_repositories_on_one_gpu(string catalog, string repo)
+    {
+        var request = new InstallRequest(catalog, repo, null, 1, [], "qwen-tts", 1, GpuDevices: "0");
+        ManagedRuntimeProfiles.Validate(request);
+        Assert.Equal("llmproxy-qwen-tts:0.1", ManagedRuntimeProfiles.Image(ToRecord(request), Options()));
+        Assert.Empty(ManagedRuntimeProfiles.Arguments(ToRecord(request), Options()));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(request with { GpuDevices = "0,1" }));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(request with { ExtraArguments = ["--trust-remote-code"] }));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(request with { MaxModelLen = 8192 }));
+    }
+
+    [Theory]
+    [InlineData("diffusers", "SG161222/RealVisXL_V5.0")]
+    [InlineData("faster-whisper", "deepdml/faster-whisper-large-v3-turbo-ct2")]
+    public void Custom_repositories_are_allowed_only_as_custom_and_only_as_plain_repository_ids(string runtime, string repo)
+    {
+        var request = new InstallRequest("custom", repo, null, 1, [], runtime, 1);
+        ManagedRuntimeProfiles.Validate(request);
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(request with { CatalogModelId = "ssd-1b-image" }));
+        foreach (var unsafeName in new[] { "../../etc", "org/name:Q4", "https://evil/x", "org/name/extra" })
+            Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(request with { ProviderModelName = unsafeName }));
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(request with { StartAfterInstall = true }));
+    }
+
+    [Theory]
+    [InlineData("kokoro")]
+    [InlineData("acestep")]
+    [InlineData("laya")]
+    public void Single_model_engines_refuse_custom_repositories(string runtime) =>
+        Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
+            new InstallRequest("custom", "org/other-model", null, 1, [], runtime, 1)));
 
     private static ManagedModelRecord ToRecord(InstallRequest r) => new()
     {

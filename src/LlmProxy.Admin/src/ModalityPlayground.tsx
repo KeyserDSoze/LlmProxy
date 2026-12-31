@@ -16,6 +16,13 @@ const specs: Record<PlaygroundModality, Spec> = {
 
 type Shown = { summary: ModalityTestResponse; imageUrl?: string; audioUrl?: string; lines: string[] }
 
+const asDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result).replace(/^data:[^;,]*/, 'data:audio/' + (file.name.split('.').pop() || 'wav').toLowerCase()))
+  reader.onerror = () => reject(new Error('The voice sample could not be read.'))
+  reader.readAsDataURL(file)
+})
+
 /** One test form per kind of model. `models` are the ones that can take requests right now. */
 export default function ModalityPlayground({ modality, models }: { modality: PlaygroundModality; models: Model[] }) {
   const spec = specs[modality]
@@ -24,6 +31,9 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
   const [size, setSize] = useState('512x512')
   const [speechText, setSpeechText] = useState('Hello from LlmProxy. This is a speech test.')
   const [voice, setVoice] = useState('af_heart')
+  const [instructions, setInstructions] = useState('')
+  const [reference, setReference] = useState<File | null>(null)
+  const [referenceText, setReferenceText] = useState('')
   const [format, setFormat] = useState('wav')
   const [songTitle, setSongTitle] = useState('Evening Tide')
   const [songStyle, setSongStyle] = useState('warm acoustic pop, 90 BPM, soft female vocal')
@@ -48,6 +58,11 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
     if (shown?.audioUrl) URL.revokeObjectURL(shown.audioUrl)
   }, [shown])
   useEffect(() => { setShown(null); setError(null) }, [modality])
+  // Each speech family names its voices differently; a Qwen3-TTS repository says which variant it is.
+  const provider = models.find(item => item.publicName === model)?.providerModelName ?? ''
+  const designsVoice = /voicedesign/i.test(provider)
+  const clonesVoice = /qwen3-tts/i.test(provider) && /base/i.test(provider)
+  useEffect(() => { setVoice(/qwen3-tts/i.test(provider) ? (/customvoice/i.test(provider) ? 'ryan' : 'default') : 'af_heart') }, [provider])
 
   const inputLines = useMemo(() => inputs.split('\n').map(line => line.trim()).filter(Boolean), [inputs])
 
@@ -62,7 +77,9 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
         const imageUrl = first?.b64_json ? `data:image/png;base64,${first.b64_json}` : first?.url
         setShown({ summary, imageUrl, lines: [] })
       } else if (modality === 'speech') {
-        const summary = await testModality('speech', { model, input: speechText, voice, response_format: format })
+        const ref_audio = reference ? await asDataUrl(reference) : undefined
+        const summary = await testModality('speech', { model, input: speechText, voice, response_format: format,
+          instructions: instructions.trim() || undefined, ref_audio, ref_text: ref_audio && referenceText.trim() ? referenceText.trim() : undefined })
         setShown({ summary, audioUrl: summary.blob ? URL.createObjectURL(summary.blob) : undefined,
           lines: summary.blob ? [`${summary.contentType || 'audio'} · ${(summary.blob.size / 1024).toFixed(1)} KiB`] : [summary.text ?? ''] })
       } else if (modality === 'music') {
@@ -108,11 +125,20 @@ export default function ModalityPlayground({ modality, models }: { modality: Pla
         {modality === 'image' && <>
           <label>Prompt<textarea aria-label="Image prompt" value={prompt} onChange={event => setPrompt(event.target.value)} rows={4} required /></label>
           <label>Size<select aria-label="Image size" value={size} onChange={event => setSize(event.target.value)}>
-            {['256x256', '512x512', '1024x1024'].map(value => <option key={value}>{value}</option>)}</select></label>
+            {['512x512', '768x768', '1024x1024'].map(value => <option key={value}>{value}</option>)}</select></label>
         </>}
         {modality === 'speech' && <>
           <label>Text<textarea aria-label="Text to speak" value={speechText} onChange={event => setSpeechText(event.target.value)} rows={4} maxLength={4096} required /></label>
           <label>Voice<input aria-label="Voice" value={voice} onChange={event => setVoice(event.target.value)} required /></label>
+          <label>{designsVoice ? 'Voice description' : 'Style instructions (optional)'}
+            <textarea aria-label="Voice instructions" value={instructions} onChange={event => setInstructions(event.target.value)} rows={2} maxLength={2000}
+              required={designsVoice} placeholder="An elderly man, hoarse and ironic" /></label>
+          {clonesVoice && <>
+            <label>Voice sample (1–60 s, at most 3 MB)<input aria-label="Voice sample" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" required
+              onChange={event => setReference(event.target.files?.[0] ?? null)} /></label>
+            <label>What the sample says (optional, better likeness)<input aria-label="Voice sample transcript" value={referenceText} maxLength={2000}
+              onChange={event => setReferenceText(event.target.value)} /></label>
+          </>}
           <label>Format<select aria-label="Audio format" value={format} onChange={event => setFormat(event.target.value)}>
             {['wav', 'mp3'].map(value => <option key={value}>{value}</option>)}</select></label>
         </>}

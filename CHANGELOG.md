@@ -1,3 +1,12 @@
+## Unreleased — Your own speech, image and transcription models, and the most downloaded per kind
+
+- **Custom Hugging Face installs for Text to speech, Images and Speech to text**, as already for Text and Embeddings: any Qwen3-TTS repository (new `qwen-tts` engine), Stable Diffusion / SDXL repositories (`diffusers`) and CTranslate2 Whisper conversions (`faster-whisper`). Only safetensors or CTranslate2 weights are downloaded and repository code is never run; an unsupported repository is refused with the reason before the large download.
+- **Qwen3-TTS** (Apache-2.0) with four curated profiles: VoiceDesign (voice from a description), Base (voice cloned from a sample) and CustomVoice 1.7B and 0.6B (preset voices). `POST /v1/audio/speech` now takes `instructions`, `language`, `task_type`, `seed`, `ref_audio` (base64 only) and `ref_text`, and `voice` is no longer required when one of `instructions`, `task_type` or `ref_audio` chooses the voice. Speech bodies may be up to 4 MiB. **Needs the new Agent release; built and run on CPU with tiny checkpoints only, not yet on the Spark GPU.**
+- **Most downloaded on Hugging Face**, per kind of model, in *Discover & install*: the top 10 that can be installed here (one click) and, folded, the popular ones that cannot, with the reason.
+- Playground: voice description and voice sample for Qwen3-TTS; image sizes corrected to 512, 768 and 1024 (256 was refused by the engine). Help has voice design and cloning examples.
+- Engine images change tag (`llmproxy-diffusers:0.2`, `llmproxy-faster-whisper:0.2`): they are rebuilt the next time a model needs them.
+- Fixed: a fresh Node Agent install did not copy the ACE-Step adapter.
+
 ## Unreleased — Long requests: keep-alive and background jobs
 
 - **No more 524 while a model works.** While the gateway waits for the inference node it keeps the connection alive: SSE comment lines on streams (after 15 s) and leading spaces before the JSON of non-streamed answers (after 60 s; chat, responses, images, embeddings, JSON transcriptions). Before that point errors keep their real status and failover; after it the `200` is already sent and a late failure arrives as an error object in the body (or an SSE `data:` event), with the real status in the metrics. Verified on a real Cloudflare tunnel. Binary audio and plain-text transcripts cannot carry filler. Settings `Gateway__KeepAlive__*`; see `docs/long-requests.md`.

@@ -7,6 +7,6 @@ RUN python -m pip install --no-cache-dir \
     fastapi==0.116.1 uvicorn==0.35.0 python-multipart==0.0.20 \
     faster-whisper==1.2.0 huggingface-hub==0.34.4
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py contract.py /app/
 EXPOSE 8000
 CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

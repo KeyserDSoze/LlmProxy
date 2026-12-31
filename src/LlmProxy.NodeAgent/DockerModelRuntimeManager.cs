@@ -135,35 +135,40 @@ public sealed class DockerModelRuntimeManager(
                     await EnsureAirLlmImageAsync(record, cancellationToken, report);
                 else if (record.Runtime == "faster-whisper")
                     await EnsureWhisperImageAsync(record, cancellationToken, report);
-                else if (record.Runtime is "laya" or "kokoro" or "diffusers" or "acestep")
+                else if (record.Runtime is "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep")
                     await EnsureMediaImageAsync(record, cancellationToken, report);
                 else await PullWithProgressAsync(ManagedRuntimeProfiles.Image(record, options), cancellationToken, report);
-                if ((options.PrefetchModels || record.Runtime is "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep") && record.Runtime != "llama.cpp")
+                if ((options.PrefetchModels || record.Runtime is "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep") && record.Runtime != "llama.cpp")
                 {
                     report?.Invoke(new TransferProgress("model-weights", null, "Reading model file metadata", null, null));
                     var script = """
 import json
+import os
+import sys
+os.environ['HF_HUB_DISABLE_PROGRESS_BARS'] = '1'
 from huggingface_hub import HfApi, hf_hub_download
-from fnmatch import fnmatch
 repo = MODEL_ID
+runtime = RUNTIME
 # The model repository ships code the engine runs, so it is installed at the commit that was reviewed, never at "latest".
 PINNED = {'ACE-Step/Ace-Step1.5': '19671f406d603126926c1b7e2adc169acbcade22'}
 info = HfApi().model_info(repo, revision=PINNED.get(repo), files_metadata=True)
 revision = info.sha
 print('LLMPROXY_SOURCE_SHA:' + revision, flush=True)
 siblings = info.siblings
-if repo == 'segmind/SSD-1B':
-    # Never download pickle checkpoints; restrict to needed Diffusers components.
-    allow = ('model_index.json', 'scheduler/*.json', 'tokenizer/*',
-             'tokenizer_2/*', 'text_encoder/*.json', 'text_encoder/*.safetensors',
-             'text_encoder_2/*.json', 'text_encoder_2/*.safetensors',
-             'unet/*.json', 'unet/*.safetensors', 'vae/*.json', 'vae/*.safetensors',
-             'feature_extractor/*.json')
-    files = [s for s in siblings if s.rfilename and
-             s.rfilename.lower().endswith(('.json', '.safetensors', '.txt', '.model', '.vocab', '.merges')) and
-             any(fnmatch(s.rfilename, pattern) for pattern in allow)]
-    if not any(s.rfilename == 'model_index.json' for s in files) or not any(s.rfilename.startswith('unet/') and s.rfilename.endswith('.safetensors') for s in files):
-        raise RuntimeError('Pinned Diffusers model lacks required safe components')
+if runtime in ('diffusers', 'qwen-tts', 'faster-whisper'):
+    # The adapter's own contract decides what it can load, before anything large is downloaded. Never scripts or pickles.
+    sys.path.insert(0, '/app')
+    from contract import CONFIG_FILE, check_config, select_files
+    names = [s.rfilename for s in siblings if s.rfilename]
+    try:
+        if CONFIG_FILE in names:
+            with open(hf_hub_download(repo_id=repo, filename=CONFIG_FILE, revision=revision,
+                                      cache_dir='/root/.cache/huggingface/hub'), encoding='utf-8') as handle:
+                check_config(json.load(handle))
+        wanted = set(select_files(names))
+    except ValueError as error:
+        sys.exit(f'{repo} cannot run on this engine: {error}')
+    files = [s for s in siblings if s.rfilename in wanted]
 elif repo == 'ACE-Step/Ace-Step1.5':
     # Only the components the song engine loads, listed by exact name. The two .py files are the model's own code and
     # silence_latent.pt is a tensor it loads: both are pinned to this commit; no other script, pickle or archive is downloaded.
@@ -186,7 +191,8 @@ for index, entry in enumerate(files):
     hf_hub_download(repo_id=repo, filename=entry.rfilename, revision=revision, cache_dir='/root/.cache/huggingface/hub')
     done += entry.size or 0
     print('LLMPROXY_PROGRESS:' + json.dumps({'percent': round(100*done/total, 2) if known and total else round(100*(index+1)/len(files), 2), 'completedBytes': done if known else None, 'totalBytes': total if known else None, 'label': (entry.rfilename[:100] + (' (files)' if not known else ''))}), flush=True)
-""".Replace("MODEL_ID", JsonSerializer.Serialize(record.ProviderModelName));
+""".Replace("MODEL_ID", JsonSerializer.Serialize(record.ProviderModelName))
+    .Replace("RUNTIME", JsonSerializer.Serialize(record.Runtime));
                     string? cachedSourceRevision = null;
                     try
                     {
@@ -195,9 +201,9 @@ for index, entry in enumerate(files):
                         "run", "--rm",
                         "--entrypoint", "python3",
                         ..(huggingFace.Token is null ? Array.Empty<string>() : new[] { "-e", "HF_TOKEN" }),
-                        ..(record.Runtime is "laya" or "kokoro" or "diffusers" or "acestep" ? new[] { "-e", "HF_HUB_OFFLINE=0" } : Array.Empty<string>()),
+                        ..(record.Runtime is "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep" ? new[] { "-e", "HF_HUB_OFFLINE=0" } : Array.Empty<string>()),
                         "-v", $"{Path.GetFullPath(options.ModelCacheDirectory)}:/root/.cache/huggingface",
-                        record.Runtime is "airllm" or "faster-whisper" or "laya" or "kokoro" or "diffusers" or "acestep"
+                        record.Runtime is "airllm" or "faster-whisper" or "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep"
                             ? ManagedRuntimeProfiles.Image(record, options) : options.DockerImage,
                         "-c", script
                     ], cancellationToken, line =>
@@ -299,12 +305,13 @@ for index, entry in enumerate(files):
         var folder = record.Runtime switch {
             "laya" => "laya-runtime",
             "kokoro" => "kokoro-runtime",
+            "qwen-tts" => "qwen-tts-runtime",
             "diffusers" => "diffusers-runtime",
             "acestep" => "acestep-runtime",
             _ => throw new ArgumentException("Unsupported media runtime")
         };
         var directory = Path.Combine(AppContext.BaseDirectory, folder);
-        var file = record.Runtime is "diffusers" or "acestep" &&
+        var file = record.Runtime is "qwen-tts" or "diffusers" or "acestep" &&
             System.Runtime.InteropServices.RuntimeInformation.OSArchitecture ==
             System.Runtime.InteropServices.Architecture.Arm64 ? "Dockerfile.arm64" : "Dockerfile";
         var dockerfile = Path.Combine(directory, file);
@@ -330,7 +337,7 @@ for index, entry in enumerate(files):
                 await EnsureAirLlmImageAsync(record, cancellationToken);
             else if (record.Runtime == "faster-whisper")
                 await EnsureWhisperImageAsync(record, cancellationToken);
-            else if (record.Runtime is "laya" or "kokoro" or "diffusers" or "acestep")
+            else if (record.Runtime is "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep")
                 await EnsureMediaImageAsync(record, cancellationToken);
             else if (record.Runtime == "llama.cpp" && !gguf.IsPrepared(record))
             {
@@ -365,6 +372,8 @@ for index, entry in enumerate(files):
             throw new InvalidOperationException("Image generation requires a working NVIDIA driver and Docker GPU runtime.");
         if (record.Runtime == "acestep" && !gpuReady)
             throw new InvalidOperationException("Song generation requires a working NVIDIA driver and Docker GPU runtime.");
+        if (record.Runtime == "qwen-tts" && !gpuReady)
+            throw new InvalidOperationException("Qwen3-TTS requires a working NVIDIA driver and Docker GPU runtime.");
         if (options.UseNvidiaGpus && !gpuReady && record.Runtime is "vllm" or "sglang" or "airllm")
             throw new InvalidOperationException(
                 "The NVIDIA GPU runtime is unavailable. Repair Docker/NVIDIA Toolkit from LLMProxy Admin before starting this model.");
@@ -390,7 +399,7 @@ for index, entry in enumerate(files):
             if (record.SourceRevision is { Length: 40 } sha)
                 args.AddRange(["-e", "WHISPER_MODEL_REVISION=" + sha]);
         }
-        if (record.Runtime is "laya" or "kokoro" or "diffusers" or "acestep")
+        if (record.Runtime is "laya" or "kokoro" or "qwen-tts" or "diffusers" or "acestep")
         {
             if (record.SourceRevision is not { Length: 40 } sha ||
                 !Regex.IsMatch(sha, "^[a-f0-9]{40}$"))
@@ -406,7 +415,11 @@ for index, entry in enumerate(files):
             if (record.Runtime == "kokoro")
                 args.AddRange(["-e", "KOKORO_MODEL_REVISION=" + sha, "-e", "HF_HUB_OFFLINE=1"]);
             if (record.Runtime == "diffusers")
-                args.AddRange(["-e", "DIFFUSERS_MODEL_REVISION=" + sha, "-e", "HF_HUB_OFFLINE=1"]);
+                args.AddRange(["-e", "DIFFUSERS_MODEL_ID=" + record.ProviderModelName,
+                    "-e", "DIFFUSERS_MODEL_REVISION=" + sha, "-e", "HF_HUB_OFFLINE=1"]);
+            if (record.Runtime == "qwen-tts")
+                args.AddRange(["-e", "QWEN_TTS_MODEL_ID=" + record.ProviderModelName,
+                    "-e", "QWEN_TTS_MODEL_REVISION=" + sha, "-e", "HF_HUB_OFFLINE=1"]);
             if (record.Runtime == "acestep")
                 args.AddRange(["-e", "ACESTEP_MODEL_REVISION=" + sha, "-e", "HF_HUB_OFFLINE=1"]);
         }

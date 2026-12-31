@@ -6,6 +6,7 @@ import { AdminLink, InfoIcon, Modal, Tabs } from './UiPrimitives'
 import ModelCapabilityPanel, { ModelCapabilitySummary } from './ModelCapabilityPanel'
 import ModelsDeployments from './ModelsDeployments'
 import HuggingFaceDiscoveryPanel from './HuggingFaceDiscoveryPanel'
+import PopularModelsPanel, { RANKED_KINDS } from './PopularModelsPanel'
 import InstalledModelCards from './InstalledModelCards'
 import CapacityForm from './CapacityForm'
 import type { CapacityPlan, CapacitySibling } from './CapacityForm'
@@ -22,9 +23,20 @@ import type { VerificationState } from './InstalledModelCards'
 import StartupDiagnosis from './StartupDiagnosis'
 import HuggingFaceAccessGuide from './HuggingFaceAccessGuide'
 import HuggingFaceRepositoryInspector from './HuggingFaceRepositoryInspector'
-import type { SuggestedModelProperties, AdminOperation, ModelVerification, ModelCapabilityProfile, ModelStartJob, ModelInstallJob, ManagedBenchmarkJob, ModelManagementOverview, ManagedInstallation, ModelRevisionStatus, NodeResourceSnapshot, Node, Model, Deployment, GgufVariant } from './types'
+import type { DeployableModel, PopularModel, SuggestedModelProperties, AdminOperation, ModelVerification, ModelCapabilityProfile, ModelStartJob, ModelInstallJob, ManagedBenchmarkJob, ModelManagementOverview, ManagedInstallation, ModelRevisionStatus, NodeResourceSnapshot, Node, Model, Deployment, GgufVariant } from './types'
 
 type WorkspacePanel = 'catalog' | 'installed' | 'activity' | 'advanced' | 'setup'
+type RuntimeChoice = NonNullable<DeployableModel['runtime']>
+
+/** The kinds that accept an operator's own repository, with the engine that loads it (the first choice for text). */
+const CUSTOM_RUNTIME: Partial<Record<ModelKind, RuntimeChoice>> = {
+  OpenAi: 'vllm', Embedding: 'llama.cpp', SpeechSynthesis: 'qwen-tts', ImageGeneration: 'diffusers', AudioTranscription: 'faster-whisper'
+}
+const CUSTOM_LABEL = {
+  OpenAi: 'catalog.custom', Embedding: 'kind.installCustomEmbedding', SpeechSynthesis: 'kind.installCustomSpeech',
+  ImageGeneration: 'kind.installCustomImage', AudioTranscription: 'kind.installCustomStt'
+} as const
+const SINGLE_GPU_RUNTIMES = ['qwen-tts', 'diffusers', 'acestep']
 
 /**
  * mode="models": install, run, troubleshoot and publish models on the selected server.
@@ -53,7 +65,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
   const [forceHardwareAcknowledged, setForceHardwareAcknowledged] = useState(false)
   const [capabilityDetails, setCapabilityDetails] = useState<{ title: string; profile: ModelCapabilityProfile; logicalModel?: string } | null>(null)
   const [installCapabilities, setInstallCapabilities] = useState<ModelCapabilityProfile | null>(null)
-  const [runtimeChoice, setRuntimeChoice] = useState<'vllm' | 'sglang' | 'llama.cpp' | 'airllm' | 'faster-whisper' | 'laya' | 'kokoro' | 'diffusers' | 'acestep'>('vllm')
+  const [runtimeChoice, setRuntimeChoice] = useState<RuntimeChoice>('vllm')
   const [tensorParallelSize, setTensorParallelSize] = useState(1)
   const [gpuDevices, setGpuDevices] = useState('')
   const [extraArgumentsText, setExtraArgumentsText] = useState('')
@@ -69,7 +81,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
   const touchedProperties = useRef(new Set<keyof DeclaredProperties>())
   const autoFilledRepository = useRef('')
   const [autoFilled, setAutoFilled] = useState(false)
-  const [customSurface, setCustomSurface] = useState<'OpenAi' | 'Embedding'>('OpenAi')
+  const [customSurface, setCustomSurface] = useState<ModelKind>('OpenAi')
   const [propertiesFor, setPropertiesFor] = useState<ManagedInstallation | null>(null)
   const [propertiesDraft, setPropertiesDraft] = useState<DeclaredProperties>(emptyDeclared)
   const [propertiesSuggestion, setPropertiesSuggestion] = useState<SuggestedModelProperties | null>(null)
@@ -106,7 +118,9 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
       .map(deployment => ({ deployment, nodeName: nodes.find(node => node.id === deployment.nodeId)?.name ?? deployment.nodeId }))
     : []
   const fixedMediaRuntime = runtimeChoice === 'faster-whisper' || runtimeChoice === 'laya' ||
-    runtimeChoice === 'kokoro' || runtimeChoice === 'diffusers' || runtimeChoice === 'acestep'
+    runtimeChoice === 'kokoro' || runtimeChoice === 'qwen-tts' || runtimeChoice === 'diffusers' || runtimeChoice === 'acestep'
+  // Chat and embedding repositories are read from the Hub to fill the form; media engines have a fixed profile.
+  const customText = installCatalogId === 'custom' && (customSurface === 'OpenAi' || customSurface === 'Embedding')
   const cpuMediaRuntime = runtimeChoice === 'faster-whisper' || runtimeChoice === 'laya' || runtimeChoice === 'kokoro'
   const requiresHardwareOverride = installCatalogEntry?.compatibility.status === 'insufficient'
   useEffect(() => { setForceHardwareAcknowledged(false) }, [installCatalogId, nodeId])
@@ -162,7 +176,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
   }, [installCatalogId, installKind, installProviderName, runtimeChoice, maxModelLen, maxNumSeqs, maxOutputTokens, fixedMediaRuntime])
   // Pasting a repository fills the form: engine, context, quantization and name come from what the Hub publishes.
   useEffect(() => {
-    if (installCatalogId !== 'custom' || !/^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(customBaseRepository) ||
+    if (!customText || !/^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(customBaseRepository) ||
         autoFilledRepository.current === customBaseRepository) return
     let active = true
     const timer = window.setTimeout(() => {
@@ -184,7 +198,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
       }).catch(() => { /* The form still works by hand. */ })
     }, 600)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [installCatalogId, customSurface, customBaseRepository, customRepository, installContextCeiling])
+  }, [customText, customSurface, customBaseRepository, customRepository, installContextCeiling])
 
   useEffect(() => {
     if (!installCatalogId || !installProviderName || !installProviderName.includes('/') || installKind !== 'OpenAi') {
@@ -513,7 +527,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
         port: installPort ? Number(installPort) : null,
         runtime: runtimeChoice,
         tensorParallelSize: runtimeChoice === 'llama.cpp' || runtimeChoice === 'airllm' || fixedMediaRuntime ? 1 : tensorParallelSize,
-        gpuDevices: cpuMediaRuntime ? null : runtimeChoice === 'diffusers' || runtimeChoice === 'acestep' ? (gpuDevices.trim() || '0') : gpuDevices.trim() || null,
+        gpuDevices: cpuMediaRuntime ? null : SINGLE_GPU_RUNTIMES.includes(runtimeChoice) ? (gpuDevices.trim() || '0') : gpuDevices.trim() || null,
         extraArguments: fixedMediaRuntime ? [] : extraArgumentsText.split('\n').map(arg => arg.trim()).filter(Boolean),
         maxNumSeqs: fixedMediaRuntime ? 1 : maxNumSeqs,
         maxModelLen: fixedMediaRuntime ? null : maxModelLen,
@@ -684,12 +698,31 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
     catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
     finally { setRevisionBusy(false) }
   }
-  function reviewHubModel(repoId: string, hasGguf: boolean) {
-    setInstallCatalogId('custom'); setStartAfterInstall(false); setRuntimeChoice(hasGguf ? 'llama.cpp' : 'vllm')
-    setCustomRepository(repoId); setCustomConfirmed(false)
+  function openCustomInstall(surface: ModelKind, runtime: RuntimeChoice, repository: string) {
+    setCustomSurface(surface)
+    setInstallCatalogId('custom'); setStartAfterInstall(false); setRuntimeChoice(runtime)
+    setCustomRepository(repository); setCustomConfirmed(false)
     setLogicalAlias(''); setExtraArgumentsText(''); setInstallPort('')
     setMaxModelLen(8192); setMaxOutputTokens(256); setMaxNumSeqs(1)
     setTensorParallelSize(1); setGpuDevices('')
+  }
+  function reviewHubModel(repoId: string, hasGguf: boolean) {
+    openCustomInstall('OpenAi', hasGguf ? 'llama.cpp' : 'vllm', repoId)
+  }
+  function openCatalogInstall(item: ModelManagementOverview['catalog'][number]) {
+    const runtime = item.model.runtime ?? 'vllm'
+    setInstallCatalogId(item.model.id)
+    setStartAfterInstall(true)
+    setRuntimeChoice(runtime)
+    setTensorParallelSize(item.compatibility.suggestedTensorParallelSize)
+    setGpuDevices(''); setExtraArgumentsText(''); setMaxModelLen(8192)
+    setMaxOutputTokens(256); setMaxNumSeqs(['faster-whisper', 'laya', 'kokoro', 'qwen-tts', 'diffusers', 'acestep'].includes(runtime) ? 1 : 4)
+    setKvCacheDtype('auto'); setCpuOffloadGiB(0); setLogicalAlias(''); setInstallPort('')
+  }
+  function installPopular(model: PopularModel) {
+    const curated = overview?.catalog.find(item => item.model.id === model.catalogModelId)
+    if (curated) openCatalogInstall(curated)
+    else if (model.runtime) openCustomInstall(modelKind, model.runtime, model.id)
   }
 
   const agentLabel = overview?.agentAvailable ? t('model.agentLive') :
@@ -768,16 +801,9 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
           <div><h2>{t('catalog.title')}</h2><span>{t('catalog.subtitle')}</span></div>
           <div className="actions">
             <span>{t('catalog.fitDescription')}</span>
-            {(modelKind === 'OpenAi' || modelKind === 'Embedding') && <button className="secondary" disabled={!canWrite || !overview?.agentAvailable}
+            {CUSTOM_RUNTIME[modelKind] && <button className="secondary" disabled={!canWrite || !overview?.agentAvailable}
               title={!overview?.agentAvailable ? t('catalog.requiresAgent') : undefined}
-              onClick={() => {
-                setCustomSurface(modelKind === 'Embedding' ? 'Embedding' : 'OpenAi')
-                setInstallCatalogId('custom'); setStartAfterInstall(false); setRuntimeChoice(modelKind === 'Embedding' ? 'llama.cpp' : 'vllm')
-                setCustomRepository(''); setCustomConfirmed(false)
-                setLogicalAlias(''); setExtraArgumentsText(''); setInstallPort('')
-                setMaxModelLen(8192); setMaxOutputTokens(256); setMaxNumSeqs(1)
-                setTensorParallelSize(1); setGpuDevices('')
-              }}>{modelKind === 'Embedding' ? t('kind.installCustomEmbedding') : t('catalog.custom')}</button>}
+              onClick={() => openCustomInstall(modelKind, CUSTOM_RUNTIME[modelKind]!, '')}>{t(CUSTOM_LABEL[modelKind as keyof typeof CUSTOM_LABEL])}</button>}
           </div>
         </div>
         <div className="modelKindHeader">
@@ -808,6 +834,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
                 <span>{item.model.runtime === 'faster-whisper' ? 'Audio ≤25 MiB' :
                   item.model.runtime === 'laya' ? 'System One classifier' :
                   item.model.runtime === 'kokoro' ? 'Speech WAV · af_heart' :
+                  item.model.runtime === 'qwen-tts' ? 'Speech · WAV, MP3, FLAC' :
                   item.model.runtime === 'diffusers' ? 'Images · PNG 512–1024' :
                   item.model.runtime === 'acestep' ? 'Songs · 10–600 s' :
                   formatTokens(item.model.contextTokens) + ' native max'}</span>
@@ -837,22 +864,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
                     t('catalog.requiresAgent') : hardware?.readiness?.dockerDaemonReady === false ?
                     t('catalog.requiresDocker') : item.compatibility.status === 'insufficient' ?
                     t('catalog.forceMismatch') : t('catalog.installHere')}
-                  onClick={() => {
-                    setInstallCatalogId(item.model.id)
-                    setStartAfterInstall(true)
-                    setRuntimeChoice(item.model.runtime === 'faster-whisper' ? 'faster-whisper' :
-                      item.model.runtime === 'laya' ? 'laya' :
-                      item.model.runtime === 'kokoro' ? 'kokoro' :
-                      item.model.runtime === 'diffusers' ? 'diffusers' :
-                      item.model.runtime === 'acestep' ? 'acestep' :
-                      item.model.runtime === 'llama.cpp' ? 'llama.cpp' :
-                      item.model.runtime === 'sglang' ? 'sglang' :
-                      item.model.runtime === 'airllm' ? 'airllm' : 'vllm')
-                    setTensorParallelSize(item.compatibility.suggestedTensorParallelSize)
-                    setGpuDevices(''); setExtraArgumentsText(''); setMaxModelLen(8192)
-                    setMaxOutputTokens(256); setMaxNumSeqs(['faster-whisper', 'laya', 'kokoro', 'diffusers', 'acestep'].includes(item.model.runtime ?? '') ? 1 : 4)
-                    setKvCacheDtype('auto'); setCpuOffloadGiB(0); setLogicalAlias(''); setInstallPort('')
-                  }}>{item.compatibility.status === 'insufficient' ?
+                  onClick={() => openCatalogInstall(item)}>{item.compatibility.status === 'insufficient' ?
                     t('catalog.inspectFit') : t('catalog.install')}</button>
                 {item.capabilities && <button type="button" className="secondary capabilityActionButton"
                   aria-label={`${t('cap.details')} · ${t('catalog.capabilities')} · ${item.model.displayName}`}
@@ -871,6 +883,8 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
         </div>}
         <p className="muted modelCatalogFootnote">{t('catalog.fitCaution')}</p>
       </section>}
+      {panel === 'catalog' && RANKED_KINDS.includes(modelKind) && <PopularModelsPanel key={modelKind} kind={modelKind}
+        canInstall={canWrite && Boolean(overview?.agentAvailable)} onInstall={installPopular} />}
       {panel === 'catalog' && modelKind === 'OpenAi' && <HuggingFaceDiscoveryPanel canWrite={canWrite} onReview={reviewHubModel} />}
       {panel === 'installed' && <section className="panel installedPanel">
         <div className="panelTitle"><div><h2>{t('catalog.installed')}</h2><span>{t('catalog.editTip')}</span></div>
@@ -1022,7 +1036,8 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
         {runtimeChoice === 'laya' && <div className="notice"><strong>System One / Laya · CPU (experimental)</strong><p>{t('catalog.layaInstallInfo')}</p></div>}
         {runtimeChoice === 'kokoro' && <div className="notice"><strong>Kokoro Text-to-speech · CPU (experimental)</strong><p>{t('catalog.kokoroInstallInfo')}</p></div>}
         {runtimeChoice === 'acestep' && <div className="notice"><strong>ACE-Step Songs · NVIDIA GPU (experimental)</strong><p>{t('catalog.aceStepInstallInfo')}</p></div>}
-        {runtimeChoice === 'diffusers' && <div className="notice"><strong>SSD-1B Images · NVIDIA GPU (experimental)</strong><p>{t('catalog.diffusersInstallInfo')}</p></div>}
+        {runtimeChoice === 'qwen-tts' && <div className="notice"><strong>Qwen3-TTS · NVIDIA GPU (experimental)</strong><p>{t('catalog.qwenTtsInstallInfo')}</p></div>}
+        {runtimeChoice === 'diffusers' && <div className="notice"><strong>Diffusers Images · NVIDIA GPU (experimental)</strong><p>{t('catalog.diffusersInstallInfo')}</p></div>}
         {runtimeChoice === 'faster-whisper' && <div className="notice"><strong>Speech-to-text / English translation (CPU)</strong><p>OpenAI-compatible audio upload: POST /v1/audio/transcriptions and /v1/audio/translations. CPU int8 on x64/ARM64. Audio uploads up to 25 MiB; no Chat context, GPU acceleration, SSE or speech generation. Start and routing are automatic when the checkbox is selected.</p></div>}
         {installCapabilities && <details className="notice">
           <summary><strong>Automatically detected capabilities & client token limits</strong> — {installCapabilities.toolCalling.serving === 'supported' ? 'tools' : 'no verified tools'}, {installCapabilities.streaming.serving === 'supported' ? 'SSE' : 'no SSE'}, {installCapabilities.vision.serving === 'supported' ? 'vision' : 'no verified vision'}</summary>
@@ -1032,6 +1047,8 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
           <select aria-label={t('model.engine')} value={runtimeChoice} onChange={event => setRuntimeChoice(event.target.value as typeof runtimeChoice)}>
             {installCatalogId === 'custom' && customSurface === 'Embedding'
               ? <option value="llama.cpp">llama.cpp (GGUF embedding model)</option>
+              : installCatalogId === 'custom' && !customText
+              ? <option value={runtimeChoice}>{runtimeChoice === 'qwen-tts' ? 'Qwen3-TTS (NVIDIA GPU speech)' : runtimeChoice === 'diffusers' ? 'Diffusers (NVIDIA GPU Images)' : 'Whisper (CPU speech-to-text / translation)'}</option>
               : installCatalogId === 'custom'
               ? <><option value="vllm">vLLM</option><option value="sglang">SGLang (experimental)</option><option value="llama.cpp">llama.cpp (GGUF :quant)</option><option value="airllm">AirLLM layer streaming (experimental)</option></>
               : overview?.catalog.find(item => item.model.id === installCatalogId)?.model.runtime === 'llama.cpp'
@@ -1044,6 +1061,8 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
               ? <option value="laya">Laya (CPU System One classifier)</option>
               : installDescriptor?.runtime === 'kokoro'
               ? <option value="kokoro">Kokoro (CPU Text-to-speech)</option>
+              : installDescriptor?.runtime === 'qwen-tts'
+              ? <option value="qwen-tts">Qwen3-TTS (NVIDIA GPU speech)</option>
               : installDescriptor?.runtime === 'diffusers'
               ? <option value="diffusers">Diffusers (NVIDIA GPU Images)</option>
               : installDescriptor?.runtime === 'acestep'
@@ -1052,7 +1071,7 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
           </select>
         </label>
         {installCatalogId === 'custom' && <>
-          <label>{t('model.repository')} (org/model, org/model:quant GGUF)
+          <label>{t('model.repository')} {customText ? '(org/model, org/model:quant GGUF)' : '(org/model)'}
             <input aria-label={t('model.repository')} maxLength={400} value={customRepository}
               onChange={event => {
                 const raw = event.target.value
@@ -1062,12 +1081,12 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
               placeholder={t('props.pasteHint')} required />
           </label>
           {autoFilled && <p className="notice" role="status">{t('props.autoFilled')}</p>}
-          <HuggingFaceRepositoryInspector repository={customBaseRepository}
+          {customText && <HuggingFaceRepositoryInspector repository={customBaseRepository}
             onChoose={choice => {
               setCustomRepository(choice.repository)
               setRuntimeChoice(choice.runtime)
               if (choice.maxModelLen) setMaxModelLen(Math.min(choice.maxModelLen, installContextCeiling))
-            }} />
+            }} />}
           <label><input type="checkbox" checked={customConfirmed} onChange={event => setCustomConfirmed(event.target.checked)} />
             {t('model.licenseConfirm')}</label>
           {runtimeChoice === 'llama.cpp' && <>
@@ -1121,8 +1140,8 @@ export default function ModelHardwareExperience({ nodes, canWrite, refresh, mode
         {!cpuMediaRuntime && <label>{t('model.gpuDevices')} (0, 0,1)
           <input aria-label={t('model.gpuDevices')} value={gpuDevices}
             onChange={event => setGpuDevices(event.target.value)}
-            placeholder={runtimeChoice === 'diffusers' || runtimeChoice === 'acestep' ? '0 (one CUDA GPU)' : 'All GPUs (existing default)'}
-            pattern={runtimeChoice === 'diffusers' || runtimeChoice === 'acestep' ? '[0-9]{1,2}' : '[0-9]{1,2}(,[0-9]{1,2})*'} />
+            placeholder={SINGLE_GPU_RUNTIMES.includes(runtimeChoice) ? '0 (one CUDA GPU)' : 'All GPUs (existing default)'}
+            pattern={SINGLE_GPU_RUNTIMES.includes(runtimeChoice) ? '[0-9]{1,2}' : '[0-9]{1,2}(,[0-9]{1,2})*'} />
         </label>}
         {!cpuMediaRuntime && <p className="muted">{t('model.gpuHelp')}</p>}
         <label>{t('model.port')} (optional)<input aria-label={t('model.port')} type="number" min="1024" max="65535" value={installPort} onChange={event => setInstallPort(event.target.value)} placeholder="Auto" /></label>

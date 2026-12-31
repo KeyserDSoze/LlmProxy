@@ -104,6 +104,33 @@ Every kind of model has its own workspace in Admin and its own OpenAI-style endp
 
 OpenAI-compatible: `{"model": "bge-m3", "input": "text"}`. `input` is a string, an array of non-empty strings, an array of token ids or an array of token-id arrays (at most 2048 items); `encoding_format` may be `float` or `base64`. The body may be up to 4 MiB; a larger or malformed request answers `400 invalid_embedding_input` / `413`. The runtime (llama.cpp with `--embedding`) returns the vectors and `usage`. Request bodies are not kept in the content log (metadata only), like the other non-chat endpoints. Errors use the same routing codes as chat (`model_not_found`, `model_not_running`, `capacity_exhausted`).
 
+### `POST /v1/audio/speech`
+
+OpenAI's `{model, input, voice, response_format, speed}`, plus the field names vLLM-Omni uses for models that choose the voice another way. `input` is required (1 to 4096 characters). `voice` is required unless `instructions`, `task_type` or `ref_audio` is present; otherwise `400 invalid_speech_request`. The body may be up to 4 MiB. The answer is the audio file. What each model accepts is decided by its runtime, which answers `422` with the reason.
+
+| Field | Kokoro | Qwen3-TTS |
+| --- | --- | --- |
+| `response_format` | `wav` | `mp3` (default), `wav`, `flac` |
+| `voice` | `af_heart` | CustomVoice: a preset name (`ryan`, `vivian`, ...). VoiceDesign: not needed. Base: ignored |
+| `instructions` | ignored | CustomVoice: optional style. VoiceDesign: **the description of the voice** (required, up to 2000 characters) |
+| `language` | - | `Italian`, `English`, `Chinese`, `French`, `German`, `Japanese`, `Korean`, `Portuguese`, `Russian`, `Spanish`, the two-letter code, or `auto` (default) |
+| `task_type` | - | optional check: `CustomVoice`, `VoiceDesign`, `Base`; a mismatch with the model is refused |
+| `seed` | - | 0 to 2147483647; seeds the sampling so the same request can be repeated (not verified bit for bit on a GPU) |
+| `ref_audio` | - | Base only, required: the sample as base64 or `data:audio/...;base64,` (1 to 60 s, at most 3 MiB). **URLs and file paths are refused** |
+| `ref_text` | - | Base only: what the sample says (better likeness) |
+| `speed` | 0.5 to 2 | only 1 |
+
+Qwen3-TTS generates one request at a time: concurrent requests wait inside the runtime, and beyond the server's concurrency limit the gateway answers `429 capacity_exhausted` (retry later). See `docs/managed-text-to-speech.md`.
+
+```bash
+curl "$BASE_URL/v1/audio/speech" \
+  -H "Authorization: Bearer $LLMPROXY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen3-tts-voice-design","input":"Buongiorno, come va?","task_type":"VoiceDesign",
+       "instructions":"An elderly man from Florence, hoarse and ironic","language":"Italian","seed":42,"response_format":"wav"}' \
+  --output voice.wav
+```
+
 ### `POST /v1/audio/songs`
 
 LlmProxy extension (OpenAI has no music API). Body: `model`, `style` (required, up to 2000 characters), `lyrics` (optional, up to 10 000; empty = instrumental), `title` (optional, up to 200; names the download and is tagged into the file), `duration` (10-600 seconds, default 90), `language` (`en`, `it`, ... or `auto`), `response_format` (`mp3` default, `wav`, `flac`, `opus`) and optional runtime hints `bpm`, `key`, `seed`, `thinking`. A song **always runs as a background job**: the answer is `202 Accepted` with a job (`Location: /v1/jobs/job_...`), unless it finishes (or fails) within `Prefer: wait=N` (default 2 s), when the audio (or the error) is returned directly. The result of the job is the **audio bytes** with `Content-Type` and `Content-Disposition` (plus `X-Audio-Format`/`X-Audio-Duration`/`X-Audio-Seed`), not JSON. The gateway validates the brief (`400 invalid_song_request`), routes only to models of kind `music` and never retries after the runtime accepted the song. Content logs keep metadata only. Details: `docs/music-generation.md`, `docs/long-requests.md`.
