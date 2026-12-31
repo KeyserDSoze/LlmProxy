@@ -6,6 +6,7 @@
 - Playground: voice description and voice sample for Qwen3-TTS; image sizes corrected to 512, 768 and 1024 (256 was refused by the engine). Help has voice design and cloning examples.
 - Engine images change tag (`llmproxy-diffusers:0.2`, `llmproxy-faster-whisper:0.2`): they are rebuilt the next time a model needs them.
 - Fixed: a fresh Node Agent install did not copy the ACE-Step adapter.
+- Security: `Microsoft.Identity.Web` 4.14.2 → 4.16.1 (GHSA-699m-v2jh-245p) and `Microsoft.Bcl.Cryptography` pinned to 10.0.16 (GHSA-jhxf-6qff-p2jg). Sign-in with a real Entra tenant is not covered by CI: check it after updating.
 
 ## Unreleased — Long requests: keep-alive and background jobs
 
