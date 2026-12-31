@@ -513,3 +513,36 @@ tbody tr:hover td{background:var(--row-hover)}
 .docCard .copyButton,.docCard>button{align-self:flex-start}
 .tabs+.docGrid{margin-top:16px}
 .docGrid+h3{margin-top:22px}
+
+/* What's running: one card per server with its memory split. */
+.runningServer{padding-bottom:6px}
+.runningInset{margin:14px 20px 0}
+.runningMemory{display:grid;gap:8px;padding:16px 20px 0}
+.runningMemoryTitle{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px}
+.runningMemoryTitle span,.runningFacts{color:var(--text-muted)}
+.runningFacts{margin:0;padding:10px 20px 0;font-size:13px}
+.runningBar{display:flex;height:18px;border-radius:6px;overflow:hidden;background:var(--field);border:1px solid var(--border)}
+.runningBar span{display:block;height:100%}
+.runningLegend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:0;list-style:none;font-size:12px;color:var(--text-muted)}
+.runningLegend li{display:inline-flex;align-items:center;gap:6px}
+.runningLegend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.runningSegment--model0{background:#3b82f6}
+.runningSegment--model1{background:#8b5cf6}
+.runningSegment--model2{background:#06b6d4}
+.runningSegment--model3{background:#ec4899}
+.runningSegment--model4{background:#14b8a6}
+.runningSegment--model5{background:#6366f1}
+.runningSegment--other{background:var(--warning-dot)}
+.runningSegment--system{background:var(--neutral-dot)}
+.runningSegment--reserve{background:repeating-linear-gradient(45deg,var(--neutral-dot) 0 3px,transparent 3px 6px)}
+.runningSegment--free{background:var(--success-bg)}
+.runningSection{padding:16px 20px 0}
+.runningSection h3{margin:0 0 8px;font-size:13px}
+.runningSection summary{cursor:pointer;font-size:13px;font-weight:600}
+.runningAdvice{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.runningAdvice li{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 12px;border-radius:8px;font-size:13px;
+  border:1px solid var(--info-border);background:var(--info-bg)}
+.runningAdvice li.runningAdvice--warning{border-color:var(--warning-border);background:var(--warning-bg)}
+.runningAdvice a,.runningInactive a{white-space:nowrap;color:var(--link)}
+.runningInactive{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.runningInactive li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}

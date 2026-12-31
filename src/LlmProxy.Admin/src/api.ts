@@ -1,4 +1,4 @@
-import type { ModelCapabilityProfile, HuggingFaceDiscoveryResponse, PopularModels, HuggingFaceAccessStatus, HuggingFaceInspectionResponse, ModelRevisionStatus, NodeResourceSnapshot, GgufVariant, CorsSettings } from './types'
+import type { FleetOverview, ModelCapabilityProfile, HuggingFaceDiscoveryResponse, PopularModels, HuggingFaceAccessStatus, HuggingFaceInspectionResponse, ModelRevisionStatus, NodeResourceSnapshot, GgufVariant, CorsSettings } from './types'
 import { readChatTestStream, type ChatTestProgress } from './chatTestStream'
 import type { EngineJob, EnginePolicy, EngineUpdateCheck, EnginesOverview, SuggestedModelProperties, ModelProperties, AdminOperation, CapacityRequest, ModelVerification, ModelRouteDiagnosis, ModelStartJob, ModelInstallJob, AgentDownloads, ManagedBenchmarkJob, AgentPairingInvitation, AgentRecoverySecret, PairedNodeStatus, ModelManagementOverview, ProductUpdateOverview, ProductUpdatePolicy, UpdateJobStatus } from './types'
 import type { AdminSession, AdminTestResult, ApiCredential, AuditEvent, CapacityProfileInput, CapacitySnapshot, ContentLogCleanupResult, ContentLogDetail, ContentLogPage, ContentLogSettings, ContentLogSummary, CreatedApiCredential, Deployment, DeploymentPerformanceSnapshot, GovernanceCredential, IdentityUserSummary, MetricsSummary, Model, Node, NodeConnectionTest, NodeHardwareMetricsSnapshot, NodeMaintenanceResponse, NodeMaintenanceStatus, NodeRuntimeMetricsSnapshot, Overview, PlatformUser, PlatformUserAccessSettings, RateLimitPolicy, RequestMetric, RevealedApiCredential, RoutingSettings, RoutingTuningSettings, SystemOneStatus, UsageGroup, UsageGroupRateLimitPolicy, UsageReport, UserRateLimitPolicy, UserUsageSummary } from './types'
@@ -147,6 +147,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   adminSession: () => request<AdminSession>('/api/admin/session'),
+  fleetOverview: () => request<FleetOverview>('/api/admin/fleet/overview'),
   productUpdates: () => request<ProductUpdateOverview>('/api/admin/updates'),
   scheduleProductUpdate: (body: { version: string; scheduledForUtc?: string | null; force?: boolean }) =>
     request<UpdateJobStatus>('/api/admin/updates', { method: 'POST', body: JSON.stringify(body) }),

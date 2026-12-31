@@ -6,6 +6,7 @@ import GovernanceExperience from './GovernanceExperience'
 import InfrastructureExperience from './InfrastructureExperience'
 import ModelHardwareExperience from './ModelHardwareExperience'
 import SettingsPage from './SettingsPage'
+import RunningOverview from './RunningOverview'
 import { useT } from './uiPreferences'
 import type { TranslationKey } from './uiPreferences'
 import CredentialsPage from './CredentialsPage'
@@ -202,6 +203,7 @@ export default function App({ initialView = 'dashboard' }: { initialView?: View 
           {canWrite && <NavItem icon="play" active={view === 'playground'} onClick={() => navigate('playground')}>{t('nav.playground')}</NavItem>}
 
           <div className="navGroupLabel">{t('nav.infrastructureGroup')}</div>
+          <NavItem icon="metrics" active={view === 'running'} onClick={() => navigate('running')}>{t('nav.running')}</NavItem>
           <NavItem icon="nodes" active={view === 'infrastructure'} onClick={() => navigate('infrastructure')}>{t('nav.infrastructure')}</NavItem>
 
           <div className="navGroupLabel">{t('nav.accessGroup')}</div>
@@ -254,6 +256,7 @@ export default function App({ initialView = 'dashboard' }: { initialView?: View 
               <Dashboard overview={overview} nodes={nodes} routing={routing} metricsSummary={metricsSummary} />
               <OperatorStart nodes={nodes} models={models} deployments={deployments} canWrite={canWrite} />
             </>}
+            {view === 'running' && <RunningOverview />}
             {view === 'infrastructure' && <InfrastructureExperience nodes={nodes} models={models} deployments={deployments} hardware={hardware} canWrite={canWrite} refresh={refresh} />}
             {view === 'catalog' && <ModelHardwareExperience nodes={nodes} models={models} deployments={deployments}
               canWrite={canWrite} refresh={refresh} mode="models" defaultPanel="catalog" kind={modelKind} />}
@@ -603,6 +606,7 @@ const titleKeys: Record<View, TranslationKey> = {
   dashboard: 'page.dashboard.title',
   catalog: 'page.catalog.title',
   'system-one': 'page.systemOne.title',
+  running: 'page.running.title',
   infrastructure: 'page.infrastructure.title',
   models: 'page.models.title',
   routing: 'page.routing.title',
@@ -621,6 +625,7 @@ const descriptionKeys: Record<View, TranslationKey> = {
   dashboard: 'page.dashboard.desc',
   catalog: 'page.catalog.desc',
   'system-one': 'page.systemOne.desc',
+  running: 'page.running.desc',
   infrastructure: 'page.infrastructure.desc',
   models: 'page.models.desc',
   routing: 'page.routing.desc',

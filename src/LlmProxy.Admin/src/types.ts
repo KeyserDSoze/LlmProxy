@@ -911,6 +911,50 @@ export type ModelRevisionStatus = {
   }
 }
 
+export type FleetSegment = { kind: 'model' | 'other' | 'system' | 'reserve' | 'free'; label?: string | null; gib: number }
+export type FleetPool = { kind: 'unified' | 'system' | 'gpu'; totalGiB: number; freeGiB: number; segments: FleetSegment[] }
+export type FleetModel = {
+  deploymentId?: string | null
+  installationId?: string | null
+  name: string
+  providerModelName?: string | null
+  surface: string
+  runtime?: string | null
+  status: string
+  active: boolean
+  routed: boolean
+  memoryGiB?: number | null
+  contextTokens?: number | null
+  parallel?: number | null
+  gpuMemoryFraction?: number | null
+  requestsLast7Days: number
+  lastRequestAtUtc?: string | null
+  runningRequests?: number | null
+  waitingRequests?: number | null
+  cacheUsageRatio?: number | null
+}
+export type FleetAdvice = { code: string; severity: 'warning' | 'info'; model?: string | null; surface?: string | null; gib?: number | null; values?: Record<string, string> | null }
+export type FleetNode = {
+  id: string
+  name: string
+  status: string
+  enabled: boolean
+  managed: boolean
+  agentOnline: boolean
+  agentVersion?: string | null
+  error?: string | null
+  memoryAttributed: boolean
+  accelerator?: string | null
+  diskFreeGiB?: number | null
+  diskTotalGiB?: number | null
+  headroomGiB?: number | null
+  pools: FleetPool[]
+  models: FleetModel[]
+  others: Array<{ name: string; unit?: string | null; gib: number; source: 'gpu' | 'process' | 'container' }>
+  advice: FleetAdvice[]
+}
+export type FleetOverview = { observedAtUtc: string; nodes: FleetNode[] }
+
 export type NodeResourceSnapshot = {
   observedAtUtc: string
   containers: Array<{ name: string; installationId?: string | null; modelName?: string | null; runtime?: string | null; dockerMemoryGiB?: number | null }>

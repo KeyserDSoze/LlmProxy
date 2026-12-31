@@ -41,6 +41,7 @@ internal static class GatewayEndpointMap
         endpoints.MapRuntimeStateAdminEndpoints(entraEnabled);
         endpoints.MapNodeHardwareMetricsEndpoints(entraEnabled);
         endpoints.MapNodeModelManagementEndpoints(entraEnabled);
+        endpoints.MapFleetOverviewEndpoints(entraEnabled);
         endpoints.MapRuntimeEngineAdminEndpoints(entraEnabled);
         endpoints.MapModelCapabilityProbeEndpoints(entraEnabled);
         endpoints.MapNodeEnrollmentEndpoints(entraEnabled);

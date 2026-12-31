@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 
 export type AdminView =
-  | 'dashboard' | 'infrastructure'
+  | 'dashboard' | 'running' | 'infrastructure'
   | 'models' | 'catalog' | 'system-one' | 'routing' | 'credentials' | 'users'
   | 'metrics' | 'playground' | 'logs' | 'audit' | 'help' | 'governance' | 'releases' | 'settings'
 
 const knownViews: readonly AdminView[] = [
-  'dashboard', 'infrastructure',
+  'dashboard', 'running', 'infrastructure',
   'models', 'catalog', 'system-one', 'routing', 'credentials', 'users',
   'metrics', 'playground', 'logs', 'audit', 'help', 'governance', 'releases', 'settings'
 ]

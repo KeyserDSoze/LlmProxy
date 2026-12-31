@@ -31,6 +31,7 @@ const screens: Screen[] = [
       await expect(page.getByRole('dialog').getByLabel('Edit runtime context')).toBeVisible()
     }
   },
+  { name: 'running', url: '/admin/running', ready: text('ollama.service') },
   { name: 'servers-fleet', url: '/admin/infrastructure', ready: text('spark-02') },
   { name: 'servers-hardware', url: '/admin/infrastructure?section=hardware&node=node-1', ready: text('NVIDIA GB10') },
   { name: 'servers-engines', url: '/admin/infrastructure?section=engines', ready: text('Engines on this server') },

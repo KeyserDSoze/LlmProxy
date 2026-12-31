@@ -1,5 +1,9 @@
 # Operations: Linux deployment, environment acceptance, DGX health, safe maintenance, build identity and audit
 
+## What is running on a server
+
+Admin → **What's running** (`GET /api/admin/fleet/overview`, `AdminRead`) shows, for each server, the memory split, the running models, everything else that holds memory and what could be freed. It only reads. Memory per model needs a Node Agent that reports the container and systemd unit of each process (anonymous plus shared RSS, and NVIDIA process memory). These sources overlap slightly on unified memory, so sizes are estimates and the unmeasured rest is never negative. It has not yet been checked on a GB10.
+
 ## Current product baseline
 
 ```text

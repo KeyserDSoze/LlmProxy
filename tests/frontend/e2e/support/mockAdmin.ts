@@ -238,6 +238,30 @@ export function popularModels(kind: string) {
   return { kind, installable: [], other: [] }
 }
 
+export const fleet = {
+  observedAtUtc: '2026-11-12T10:00:00Z',
+  nodes: [{
+    id: 'node-1', name: 'spark-01', status: 'Healthy', enabled: true, managed: true, agentOnline: true, agentVersion: '0.3.0', error: null,
+    memoryAttributed: true, accelerator: 'NVIDIA GB10', diskFreeGiB: 1354, diskTotalGiB: 1876, headroomGiB: 21.8,
+    pools: [{ kind: 'unified', totalGiB: 121.6, freeGiB: 34, segments: [
+      { kind: 'model', label: 'agic-code-fast', gib: 38.5 }, { kind: 'model', label: 'laya-english', gib: 3.2 },
+      { kind: 'other', gib: 30.4 }, { kind: 'system', gib: 15.5 }, { kind: 'reserve', gib: 12.2 }, { kind: 'free', gib: 21.8 }] }],
+    models: [
+      { deploymentId: 'deployment-1', installationId: 'chat-1', name: 'agic-code-fast', surface: 'OpenAi', runtime: 'vllm', status: 'running', active: true, routed: true, memoryGiB: 38.5, contextTokens: 131072, parallel: 8, gpuMemoryFraction: 0.3, requestsLast7Days: 1840, lastRequestAtUtc: '2026-11-12T09:58:02Z', cacheUsageRatio: 0.42 },
+      { deploymentId: 'deployment-2', installationId: 'laya-1', name: 'laya-english', surface: 'SystemOne', runtime: 'laya', status: 'running', active: true, routed: true, memoryGiB: 3.2, contextTokens: null, parallel: null, gpuMemoryFraction: null, requestsLast7Days: 0, lastRequestAtUtc: null },
+      { deploymentId: 'deployment-3', installationId: 'tts-1', name: 'qwen3-tts-base', surface: 'SpeechSynthesis', runtime: 'qwen-tts', status: 'stopped', active: false, routed: false, memoryGiB: null, requestsLast7Days: 0, lastRequestAtUtc: null }],
+    others: [{ name: 'ollama', unit: 'ollama.service', gib: 30.4, source: 'gpu' }, { name: 'gnome-shell', unit: 'user@1000.service', gib: 0.8, source: 'process' }],
+    advice: [
+      { code: 'other_memory', severity: 'warning', gib: 30.4 },
+      { code: 'idle', severity: 'info', model: 'laya-english', surface: 'SystemOne', gib: 3.2 },
+      { code: 'context', severity: 'info', model: 'agic-code-fast', surface: 'OpenAi', gib: 38.5, values: { context: '131072', parallel: '8' } }]
+  }, {
+    id: 'node-2', name: 'spark-02', status: 'Unhealthy', enabled: true, managed: true, agentOnline: false, agentVersion: '0.2.92', error: 'Connection refused',
+    memoryAttributed: false, accelerator: null, diskFreeGiB: null, diskTotalGiB: null, headroomGiB: null,
+    pools: [], models: [], others: [], advice: [{ code: 'agent_offline', severity: 'warning' }]
+  }]
+}
+
 export async function installMockAdmin(page: Page) {
   await page.route('**/api/**', async route => {
     const request = route.request()
@@ -262,6 +286,7 @@ export async function installMockAdmin(page: Page) {
         deployments: deployments.map(item => ({ ...item, effectiveMaxConcurrency: item.maxConcurrency ?? 8, activeRequests: item.id === 'deployment-1' ? 3 : 0 }))
       })
       case '/api/admin/nodes': return json(route, nodes)
+      case '/api/admin/fleet/overview': return json(route, fleet)
       case '/api/admin/models': return json(route, models)
       case '/api/admin/deployments': return json(route, deployments)
       case '/api/admin/api-credentials': return json(route, credentials)

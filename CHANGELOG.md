@@ -1,3 +1,8 @@
+## Unreleased — What is running on every server
+
+- New Admin page **What's running** (under Infrastructure): per server, how the memory is split between models, processes LlmProxy did not start, the system, the reserve and what is free; the running models with what reserves their memory (context, parallel requests, GPU share) and their requests in the last 7 days; and suggestions (idle or unpublished models still holding memory, large contexts, vLLM reservations, outside processes) with a link to the action. `GET /api/admin/fleet/overview`.
+- **Needs the new Agent release to say how much each model holds**: the Agent now matches host and GPU processes to their containers (name and systemd unit only, never command lines). With an older Agent the page still lists which processes hold GPU memory.
+
 ## Unreleased — Your own speech, image and transcription models, and the most downloaded per kind
 
 - **Custom Hugging Face installs for Text to speech, Images and Speech to text**, as already for Text and Embeddings: any Qwen3-TTS repository (new `qwen-tts` engine), Stable Diffusion / SDXL repositories (`diffusers`) and CTranslate2 Whisper conversions (`faster-whisper`). Only safetensors or CTranslate2 weights are downloaded and repository code is never run; an unsupported repository is refused with the reason before the large download.

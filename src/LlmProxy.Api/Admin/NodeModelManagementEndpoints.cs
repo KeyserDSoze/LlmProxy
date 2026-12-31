@@ -1522,7 +1522,7 @@ public static class NodeModelManagementEndpoints
         return null;
     }
 
-    private static async Task<HardwareInventory?> ReadCachedInventoryAsync(
+    internal static async Task<HardwareInventory?> ReadCachedInventoryAsync(
         GatewayDbContext db, Guid nodeId, CancellationToken token)
     {
         var data = await db.NodeEnrollments.AsNoTracking()
@@ -1615,6 +1615,9 @@ public static class NodeModelManagementEndpoints
             })
         };
 
+    /// <summary>Memory left to the host itself when judging whether another model fits.</summary>
+    internal static double HostReserveGiB(double totalGiB) => Math.Max(8d, totalGiB * 0.10d);
+
     public static ModelCompatibility EvaluateCompatibility(DeployableModelDescriptor model, HardwareInventory? hardware)
     {
         if (hardware is null)
@@ -1634,7 +1637,7 @@ public static class NodeModelManagementEndpoints
         // DGX Spark / GB10 has physically shared CPU/GPU memory, NOT a second
         // pool of dedicated GPU VRAM. Require the combined model memory budgets
         // from a single available-RAM pool and keep host headroom untouched.
-        var hostReserve = Math.Max(8d, hardware.SystemMemoryTotalGiB * 0.10d);
+        var hostReserve = HostReserveGiB(hardware.SystemMemoryTotalGiB);
         var sharedBudget = Math.Max(0d, hardware.SystemMemoryAvailableGiB - hostReserve);
         if (unifiedMemory)
         {

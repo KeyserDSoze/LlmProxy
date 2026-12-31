@@ -5,9 +5,13 @@ using System.Text.RegularExpressions;
 namespace LlmProxy.NodeAgent;
 
 public sealed record ResourceContainer(string Name, string? InstallationId,
-    string? ModelName, string? Runtime, double? DockerMemoryGiB);
+    string? ModelName, string? Runtime, double? DockerMemoryGiB,
+    double? ProcessMemoryGiB = null, double? GpuMemoryGiB = null);
 public sealed record HostGpuProcess(int GpuIndex, int Pid, string ProcessName,
-    string ProcessType, double? ReportedGpuMemoryGiB);
+    string ProcessType, double? ReportedGpuMemoryGiB,
+    string? ContainerName = null, string? Unit = null);
+/// <summary>A process outside every container: name and systemd unit only, never its arguments.</summary>
+public sealed record HostProcess(int Pid, string Name, string? Unit, double MemoryGiB);
 public sealed record RuntimeMemoryShortfall(string InstallationId, string ModelName,
     int GpuIndex, double FreeAtStartupGiB, double RequestedAtStartupGiB,
     double ShortfallAtStartupGiB);
@@ -16,7 +20,10 @@ public sealed record ResourceDiagnosticSnapshot(DateTimeOffset ObservedAtUtc,
     IReadOnlyList<RuntimeMemoryShortfall> RecentVllmMemoryFailures,
     IReadOnlyList<HostGpuProcess> GpuProcesses,
     IReadOnlyList<string> Warnings,
-    GpuThermalStatus Thermal);
+    GpuThermalStatus Thermal,
+    // Null when processes could not be matched to containers; an older Agent does not send them at all.
+    IReadOnlyList<HostProcess>? HostProcesses = null,
+    double? HostProcessMemoryGiB = null);
 
 /// <summary>
 /// Read-only, bounded host snapshot. Docker cgroup RAM is not equivalent to
@@ -189,6 +196,7 @@ public sealed class NodeResourceDiagnostics(NodeAgentOptions options, ProcessRun
         }
 
         var gpuProcesses = await ReadGpuProcessesAsync(warnings, token);
+        var attribution = await AttributeAsync(containers, gpuProcesses, warnings, token);
 
         // Recent history only: the free/required values are from an earlier
         // failed attempt, not a live reservation or promise of fit.
@@ -210,6 +218,32 @@ public sealed class NodeResourceDiagnostics(NodeAgentOptions options, ProcessRun
         warnings.Add("GPU process memory (NVIDIA) overlaps RAM and Docker stats on unified-memory hosts. PID is diagnostic only, not proof of which model/manager owns the process. Other host RAM and file cache cannot be attributed.");
         var thermal = await gpuSafety.ReadAsync(token);
         if (!thermal.SensorAvailable || thermal.StartupBlocked) warnings.Add(thermal.Explanation);
-        return new ResourceDiagnosticSnapshot(DateTimeOffset.UtcNow, containers, failures, gpuProcesses, warnings, thermal);
+        return new ResourceDiagnosticSnapshot(DateTimeOffset.UtcNow, attribution.Containers, failures,
+            attribution.GpuProcesses, warnings, thermal, attribution.HostProcesses, attribution.HostProcessMemoryGiB);
+    }
+
+    private async Task<MemoryAttribution> AttributeAsync(IReadOnlyList<ResourceContainer> containers,
+        IReadOnlyList<HostGpuProcess> gpuProcesses, List<string> warnings, CancellationToken token)
+    {
+        var unattributed = new MemoryAttribution(containers, gpuProcesses, null, null);
+        try
+        {
+            var list = await runner.RunAsync(options.DockerExecutable,
+                ["ps", "--no-trunc", "--format", "{{.ID}} {{.Names}}"], TimeSpan.FromSeconds(10), token);
+            var processes = HostProcessReader.Read();
+            if (!list.Success || processes.Count == 0)
+            {
+                warnings.Add("Processes could not be matched to containers.");
+                return unattributed;
+            }
+            return HostProcessReader.Attribute(processes, HostProcessReader.ParseContainerIds(list.StandardOutput),
+                containers, gpuProcesses);
+        }
+        catch (Exception error) when (error is InvalidOperationException or TimeoutException or
+            System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            warnings.Add("Processes could not be matched to containers: " + error.GetType().Name);
+            return unattributed;
+        }
     }
 }
