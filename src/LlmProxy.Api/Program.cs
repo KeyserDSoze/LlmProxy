@@ -286,6 +286,7 @@ app.UseStaticFiles();
 app.UseMiddleware<InferencePathNormalizationMiddleware>();
 app.UseMiddleware<TraceCorrelationMiddleware>();
 app.UseMiddleware<AdminErrorStatusMiddleware>();
+app.UseMiddleware<LlmProxy.Api.Product.ReleaseListUnavailableMiddleware>();
 app.UseMiddleware<InferenceCorsMiddleware>();
 
 if (entraEnabled)

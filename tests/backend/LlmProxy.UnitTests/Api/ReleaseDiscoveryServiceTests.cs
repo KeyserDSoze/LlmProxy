@@ -99,6 +99,51 @@ public sealed class ReleaseDiscoveryServiceTests
         Assert.False(releases[2].IsNewer);
     }
 
+    [Fact]
+    public async Task The_release_list_is_shared_and_outlives_githubs_hourly_limit()
+    {
+        var clock = new Clock();
+        var calls = 0;
+        var limited = false;
+        using var client = new HttpClient(new StubHandler(_ =>
+        {
+            calls++;
+            if (!limited)
+                return Json("""[{"tag_name":"v0.0.8","draft":false,"prerelease":false,"published_at":"2026-10-03T16:00:00Z","html_url":"https://example.test/v0.0.8","assets":[]}]""");
+            var refused = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            refused.Headers.Add("x-ratelimit-remaining", "0");
+            refused.Headers.Add("x-ratelimit-reset", clock.Now.AddMinutes(30).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return refused;
+        }));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = new ReleaseDiscoveryService(new SingleClientFactory(client), cache, new ConfigurationBuilder().Build(), clock);
+        var token = TestContext.Current.CancellationToken;
+
+        await service.GetAvailableAsync("0.0.6", token);
+        await service.GetAvailableAsync("0.0.7", token);
+        await service.GetDownloadableAgentVersionsAsync(token);
+        Assert.Equal(1, calls);
+
+        limited = true;
+        clock.Now = clock.Now.AddMinutes(6);
+        Assert.Equal("0.0.8", Assert.Single(await service.GetAvailableAsync("0.0.6", token)).Version);
+        Assert.Single(await service.GetAvailableAsync("0.0.7", token));
+        Assert.Equal(2, calls);
+
+        // Nothing to fall back on after a restart: say when to come back, without asking GitHub again before then.
+        var restarted = new ReleaseDiscoveryService(new SingleClientFactory(client), cache, new ConfigurationBuilder().Build(), clock);
+        var refusal = await Assert.ThrowsAsync<ReleaseListUnavailableException>(() => restarted.GetAvailableAsync("0.0.6", token));
+        Assert.Contains("Try again after 12:36 UTC", refusal.Message);
+        await Assert.ThrowsAsync<ReleaseListUnavailableException>(() => restarted.GetAvailableAsync("0.0.6", token));
+        Assert.Equal(3, calls);
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 10, 3, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK)
     {
         Content = new StringContent(json, Encoding.UTF8, "application/json")

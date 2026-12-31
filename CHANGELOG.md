@@ -1,3 +1,7 @@
+## Unreleased — Agent and gateway updates no longer fail with an unexplained error
+
+- **Update agent** and **Release notes** answered HTTP 500 once GitHub's hourly limit for the server's address was used up. The release list is now read once for everyone, at most every 5 minutes, and an earlier copy is used while GitHub refuses; with none, the message says when to try again.
+
 ## Unreleased — Clean up a server, and engine update schedules
 
 - **What's running** now lists the other programs on a server with their open ports and whether they start at boot, and can **stop** them, keep them from starting at boot and **start them again**. LlmProxy, Docker, SSH, networking and system services are protected. Needs the updated Agent. See `docs/host-workloads.md`.

@@ -1,3 +1,7 @@
+## 2026-12-31 — Update agent 500 fixed (source; CI pending)
+
+Cause was GitHub's hourly limit, not the Spark; no upgrade was left half done (Agent 0.2.94, gateway 0.2.97). Exact resume point: release; after the limit resets the owner retries *Update agent* on the Spark, then continues with the cleanup below.
+
 ## 2026-12-31 — Other programs on a server, engine schedules (source; CI pending)
 
 Tag `v0.2.96` has no release (registry push failed); use the next version. What's running lists other programs with ports and boot start and can stop, disable and restore them; engine schedules gained minute intervals, weekly, check-only and a server-wide rule (migration `AddEngineScheduleOptions`). Production is on 0.2.94. The Spark runs a hand-installed `llmproxy-llama.service` (llama-server, about 57 GiB) and `llmproxy-laya.service` (3.8 GiB) that no enabled deployment uses. Exact resume point: release; the owner updates gateway **and** Spark Agent; stop and disable those two services from What's running if nobody calls them directly; set the engine rule.

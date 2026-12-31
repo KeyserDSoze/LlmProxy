@@ -250,6 +250,8 @@ Registry-native evidence remains mandatory: Buildx SPDX SBOM, SLSA/BuildKit prov
 
 Read `docs/versioning.md` before release changes.
 
+The production gateway and anything run on its host share GitHub's unauthenticated limit of 60 API requests an hour. Do not poll `api.github.com` from there to follow CI: watch for the tag with `git ls-remote` and for the release on `github.com/.../releases/expanded_assets/<tag>`.
+
 ## Current development focus / resume point
 
 Automatic immutable distribution is now the release contract. Every successful `main` CI run, including the distributed full-stack gate, receives one immutable SemVer release. Default next order:

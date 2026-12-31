@@ -1,3 +1,10 @@
+## 2026-12-31 — HTTP 500 on Update agent: GitHub's request limit (source; CI pending)
+
+- Report (owner): Spark healthy and connected, *Update agent* answers 500.
+- Cause: `403 (rate limit exceeded)` from the GitHub releases API, unhandled. Unauthenticated limit: 60 an hour per public address. The assistant's CI polling from the production host used most of it; the gateway could also exhaust it alone (a refresh every 2 minutes per version asked for, two pages each).
+- Fix: one shared release list refreshed at most every 5 minutes, earlier copy used on failure, `503 release_list_unavailable` with the retry time, update plans downloaded once.
+- Validation: backend 957; throwaway gateway against the real, exhausted limit answered 503 with the message.
+
 ## 2026-12-31 — v0.2.96 image push failed in the registry
 
 - CI for `bdfc027` passed and tag `v0.2.96` was created, but *Publish immutable release* failed while pushing the image to GHCR (`unknown: blob unknown to registry`), so `v0.2.96` has no release and must not be deployed.
