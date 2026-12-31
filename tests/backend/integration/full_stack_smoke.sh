@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 # Only the failing source line/exit code is logged; command strings and API secrets are not.
-trap 'rc=$?; printf "[full-stack] failed at script line %s (exit %s)\\n" "$LINENO" "$rc" >&2' ERR
+trap 'rc=$?; FAILED_LINE=$LINENO; printf "[full-stack] failed at script line %s (exit %s)\\n" "$LINENO" "$rc" >&2' ERR
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT_DIR"
@@ -48,6 +48,11 @@ export PUBLIC_MODEL_NAME=agic-code-fast
 export PROVIDER_MODEL_NAME=bootstrap-model
 
 cleanup() {
+  local rc=$?
+  # An annotation can be read without signing in, unlike the job log.
+  if (( rc != 0 )) && [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+    echo "::error title=Full-stack smoke::${FAILURE:-failed at script line ${FAILED_LINE:-unknown}} (exit $rc)"
+  fi
   docker rm -f "$PEER_NAME" >/dev/null 2>&1 || true
   "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
   if [[ -n "$REMOTE_AGENT_PID" ]]; then
@@ -62,6 +67,7 @@ cleanup() {
 trap cleanup EXIT
 
 fail_with_diagnostics() {
+  FAILURE="$1"
   echo "$1" >&2
   docker logs "$PEER_NAME" >&2 2>/dev/null || true
   "${COMPOSE[@]}" ps -a >&2 || true

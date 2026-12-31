@@ -1,3 +1,9 @@
+## 2026-12-31 — Full-stack gate failed once on `90d0db8`
+
+- CI `53014354193`: every other job passed; *Run full-stack smoke* exited 1. The job log and diagnostics need a GitHub sign-in, so the failing check is **unknown**. The change (release list, one middleware) is not exercised by that script, and the gate passed on the two commits before.
+- The script now publishes the failing message or line as an annotation, and CI runs again with it.
+- The owner's retry of *Update agent* succeeded after GitHub's limit reset: Spark Agent 0.2.97.
+
 ## 2026-12-31 — HTTP 500 on Update agent: GitHub's request limit (source; CI pending)
 
 - Report (owner): Spark healthy and connected, *Update agent* answers 500.
