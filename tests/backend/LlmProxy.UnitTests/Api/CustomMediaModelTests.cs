@@ -49,6 +49,15 @@ public sealed class CustomMediaModelTests
         Assert.Contains("/v1/audio/speech", ModelCapabilitiesCatalog.Resolve(models[0].ProviderModelName, "qwen-tts").Notes);
     }
 
+    [Fact]
+    public void A_Spark_with_34_GiB_free_can_take_a_Qwen_tts_model()
+    {
+        var spark = new NodeModelManagementEndpoints.HardwareInventory("spark", null, "arm64", 20, 121.6, 34, 900, 500,
+            [new("GB10", 121.6, 34, MemoryType: "unified")], null, null);
+        Assert.All(DeployableModelCatalog.All.Where(model => model.Runtime == "qwen-tts"),
+            model => Assert.NotEqual("insufficient", NodeModelManagementEndpoints.EvaluateCompatibility(model, spark).Status));
+    }
+
     [Theory]
     [InlineData("""{"input":"Hi","voice":"ryan"}""", true)]
     [InlineData("""{"input":"Ciao","instructions":"a calm old man","language":"Italian"}""", true)]

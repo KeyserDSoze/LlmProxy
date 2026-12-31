@@ -1,3 +1,9 @@
+## 2026-12-31 — Qwen3-TTS memory thresholds (source; CI pending)
+
+- Owner asked to check online whether the thresholds were right. Published BF16 figures for the 1.7B models: GPU 4–6.6 GiB, process RAM 2–5.6 GiB. System RAM minimum 16→8, recommended 24→16; GPU memory unchanged. A test keeps the observed Spark state (121.6 total, 34 free) from reading *insufficient*.
+- Owner reports gateway and Spark Agent updated to 0.2.94 (gateway checked: `/healthz`, one chat completion, inference key refused with 401 on `/api/admin` and `/mcp`). Owner does not want Cloudflare restrictions on `/api/admin` or `/mcp`.
+- Not verified: our own memory measurement, the build and generation on GB10.
+
 ## 2026-12-31 — What's running, administration keys and MCP server (source; CI pending)
 
 - Request (owner): understand per server what runs and what holds memory and how to optimize; then drive the whole platform from an agent with keys, API and MCP.

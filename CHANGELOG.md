@@ -1,3 +1,7 @@
+## Unreleased — Lower memory requirement for Qwen3-TTS
+
+- The curated Qwen3-TTS models now need 8 GiB of system RAM instead of 16 (16 GiB together with GPU memory on a DGX Spark, was 24), based on published measurements. See `docs/managed-text-to-speech.md`.
+
 ## Unreleased — Administration keys, API access and MCP server
 
 - **Administration keys** (`lpm_…`, Admin → API credentials): read-only or manage, 1–365 days, shown once, revocable. They work on the whole `/api/admin` API; inference keys never get this permission.

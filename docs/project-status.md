@@ -1,3 +1,7 @@
+## 2026-12-31 — Production on 0.2.94; Qwen3-TTS thresholds lowered
+
+The owner updated the gateway and the Spark Agent to 0.2.94; no Cloudflare restriction wanted on `/api/admin` or `/mcp`. Qwen3-TTS system RAM minimum lowered to 8 GiB (source; needs release and gateway update). Exact resume point: release, gateway update by the owner, install `qwen3-tts-voice-design` on the Spark, try an Italian sentence and read the real memory in *What's running*. No management key has been created for agents yet.
+
 ## 2026-12-31 — What's running, administration keys and MCP (source; CI pending)
 
 Admin page per server with memory split and hints (`10c5171`, CI green, released as v0.2.93); administration keys, API access and `/mcp` (`docs/admin-api-mcp.md`), with migration `AddManagementKeys`. Production was observed on 0.2.92 with the Spark Agent still on 0.2.90 (updated by the owner or the Update Agent, not by this work). Exact resume point: green CI and release; deploy only on the owner's request, with a database backup first; then update the Spark Agent (needed for memory per model and for Qwen3-TTS), create the first key and check the memory split and MCP against the real server.
