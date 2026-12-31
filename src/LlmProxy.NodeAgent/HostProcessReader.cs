@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace LlmProxy.NodeAgent;
 
-public sealed record HostProcessSample(int Pid, string Name, string? ContainerId, string? Unit, double MemoryGiB);
+public sealed record HostProcessSample(int Pid, string Name, string? ContainerId, string? Unit, double MemoryGiB, bool UserUnit = false);
 public sealed record MemoryAttribution(IReadOnlyList<ResourceContainer> Containers,
     IReadOnlyList<HostGpuProcess> GpuProcesses, IReadOnlyList<HostProcess>? HostProcesses,
     double? HostProcessMemoryGiB);
@@ -44,7 +44,8 @@ public static class HostProcessReader
                 var cgroup = File.ReadAllText(Path.Combine(directory, "cgroup"));
                 var container = ContainerCgroup.Match(cgroup);
                 result.Add(new HostProcessSample(pid, string.IsNullOrEmpty(name) ? "unknown" : name,
-                    container.Success ? container.Value : null, Unit(cgroup), kib / (1024d * 1024)));
+                    container.Success ? container.Value : null, Unit(cgroup), kib / (1024d * 1024),
+                    cgroup.Contains("/user@", StringComparison.Ordinal)));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

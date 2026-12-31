@@ -1092,8 +1092,39 @@ export type SuggestedModelProperties = {
   hubContextTokens?: number | null
 }
 
+export type EngineSchedule = {
+  autoUpdate: boolean
+  updateAtLocal: string
+  timeZone: string
+  restartModels: boolean
+  frequency: 'daily' | 'weekly' | 'interval'
+  intervalMinutes: number
+  /** 0 (Sunday) to 6, for a weekly schedule. */
+  weekday: number
+  checkOnly: boolean
+}
+
+export type HostPort = { address: string; port: number; network: boolean }
+export type HostWorkload = {
+  key: string
+  kind: 'service' | 'user-service' | 'container' | 'process'
+  name: string
+  programs?: string | null
+  user?: string | null
+  memoryGiB: number
+  startsAtBoot?: boolean | null
+  ports: HostPort[]
+  protected?: string | null
+}
+export type StoppedWorkload = { key: string; kind: string; name: string; user?: string | null; disabledAtBoot: boolean; stoppedAtUtc: string }
+export type HostWorkloadList = { supported: boolean; message?: string | null; workloads: HostWorkload[]; stopped: StoppedWorkload[] }
+
 export type EnginePolicy = {
   autoUpdate: boolean
+  frequency?: 'daily' | 'weekly' | 'interval' | string
+  intervalMinutes?: number
+  weekday?: number
+  checkOnly?: boolean
   /** Local time of day, HH:mm, in `timeZone`. */
   updateAtLocal: string
   timeZone: string
@@ -1141,6 +1172,7 @@ export type EnginesOverview = {
   agentConfigured: boolean
   agentAvailable: boolean
   agentError?: string | null
+  serverPolicy?: EnginePolicy
   engines: EngineEntry[]
   jobs: EngineJob[]
 }

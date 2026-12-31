@@ -119,10 +119,10 @@ public sealed class OutboundAgentRelayWorker(
             port = 9900;
             localPath = path["/management".Length..];
             isManagement = true;
-            var valid = (frame.Method == "GET" && (localPath is "/health" or "/v1/system" or "/v1/system/resources" or "/v1/models" or "/v1/models/install-jobs" or "/v1/models/start-jobs" or "/v1/settings/huggingface" or "/v1/runtime-engines" or "/v1/runtime-engines/jobs" ||
+            var valid = (frame.Method == "GET" && (localPath is "/health" or "/v1/system" or "/v1/system/resources" or "/v1/models" or "/v1/models/install-jobs" or "/v1/models/start-jobs" or "/v1/settings/huggingface" or "/v1/runtime-engines" or "/v1/runtime-engines/jobs" or "/v1/host/workloads" ||
                     localPath.StartsWith("/v1/models/install-jobs/", StringComparison.Ordinal))) ||
                 (frame.Method is "PUT" or "DELETE" && localPath == "/v1/settings/huggingface") ||
-                (frame.Method == "POST" && (localPath is "/v1/models/install" or "/v1/models/install-jobs" or "/v1/system/prepare" or "/v1/runtime-engines/check-updates" ||
+                (frame.Method == "POST" && (localPath is "/v1/models/install" or "/v1/models/install-jobs" or "/v1/system/prepare" or "/v1/runtime-engines/check-updates" or "/v1/host/workloads/stop" or "/v1/host/workloads/restore" ||
                     (localPath.StartsWith("/v1/runtime-engines/", StringComparison.Ordinal) && localPath.EndsWith("/jobs", StringComparison.Ordinal)) ||
                     (localPath.StartsWith("/v1/models/", StringComparison.Ordinal) &&
                      localPath.EndsWith("/restart-jobs", StringComparison.Ordinal)) ||

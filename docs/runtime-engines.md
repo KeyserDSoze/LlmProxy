@@ -36,15 +36,26 @@ A running model keeps the image it started from; a new image applies when it res
 
 ## Automatic updates
 
-*Auto-update…* per engine and per server stores a daily wall-clock time and an IANA time zone (default: the browser's) in PostgreSQL (`runtime_engine_policies`). The gateway worker `RuntimeEngineUpdateWorker`, every minute:
+A schedule is set **per engine** (*Auto-update…*) or once **for every engine of a server** (*Every engine on this server → Set rule…*). The server rule covers installed engines that have no schedule of their own, including ones installed later.
 
-1. finds policies whose latest slot has passed, was not already run, and is inside the 12-hour catch-up window (a gateway restart or an unreachable server is retried every 15 minutes inside that window, then waits for the next day);
-2. claims the policy with a single conditional `UPDATE` so only one gateway replica acts;
-3. asks the Agent to update the engine (skipped if the engine is not installed: automatic updates keep installed engines current, they never install one), waits for the job (up to 90 minutes) and records `updated`, `up_to_date`, `skipped`, `failed` or `waiting` with a message, shown in the row and written to the audit log (`engine.auto-update`, actor `scheduler`).
+| Choice | Values |
+|---|---|
+| How often | every 5–1440 minutes, every day at a time, every week on a day at a time (IANA time zone, default the browser's) |
+| When a newer version exists | **Install it** or **Only tell me** |
+| Restart the running models after an update | on by default, one at a time with routing taken off first |
 
-The time follows daylight saving; a wall-clock time skipped by the spring change runs one hour later. Changing the time or enabling the policy clears the "already ran" marker, so a new time chosen today still runs today if it is still ahead.
+The gateway worker `RuntimeEngineUpdateWorker` looks every minute, claims a due schedule with a single conditional `UPDATE` (so only one replica acts), asks the Agent for the engines and, for downloaded images, whether the registry has a newer one, then:
 
-With **Restart the running models after an update** on (the default), a scheduled update that really changed the image is followed by a one-at-a-time restart of the running models that use the engine; the result is in the policy's *Last* line and in the audit log. With it off, nothing is restarted.
+- downloads only when there is something newer; a daily or weekly schedule also pulls when the registry cannot be checked, a short interval does not;
+- **built** engines have nothing to check (a newer adapter arrives with an Agent update): a daily or weekly schedule that installs rebuilds them with fresh base layers, an interval or *Only tell me* leaves them alone;
+- never installs an engine that is not installed;
+- records `updated`, `up_to_date`, `update_available`, `not_checkable`, `unknown`, `skipped`, `failed` or `waiting` (shown in the row; updates and new failures are audited as `engine.auto-update`, actor `scheduler`).
+
+A daily or weekly slot missed because the gateway or server was unreachable is retried every 15 minutes for 12 hours.
+
+**Short intervals and restarts.** Some images, llama.cpp's among them, are published several times a day. With a short interval and restart on, the models using them reload every time. Use *Only tell me* or a nightly time if that is not wanted.
+
+Programs that are not engines of LlmProxy (a hand-installed llama.cpp service, for example) are not updated by this: see `docs/host-workloads.md`.
 
 ## API
 
@@ -57,7 +68,8 @@ POST   /api/admin/engines/nodes/{nodeId}/{engineId}/jobs      {"action":"install
 DELETE /api/admin/engines/nodes/{nodeId}/jobs/{jobId}         cancel
 DELETE /api/admin/engines/nodes/{nodeId}/{engineId}           uninstall (409 while in use)
 GET    /api/admin/engines/nodes/{nodeId}/jobs                 only the Agent's engine jobs (what the activity panel polls)
-PUT    /api/admin/engines/nodes/{nodeId}/{engineId}/policy    {"autoUpdate":true,"updateAtLocal":"03:30","timeZone":"Europe/Rome","restartModels":true}
+PUT    /api/admin/engines/nodes/{nodeId}/{engineId}/policy    {"autoUpdate":true,"frequency":"daily","updateAtLocal":"03:30","timeZone":"Europe/Rome","restartModels":true,"checkOnly":false}
+PUT    /api/admin/engines/nodes/{nodeId}/policy               same body, for every engine; frequency "interval" uses intervalMinutes, "weekly" uses weekday (0 = Sunday)
 ```
 
 Agent API (management port, bearer token; paths are on the relay allow-list for outbound Agents):

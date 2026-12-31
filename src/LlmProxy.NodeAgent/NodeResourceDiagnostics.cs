@@ -109,7 +109,7 @@ public sealed class NodeResourceDiagnostics(NodeAgentOptions options, ProcessRun
         return result;
     }
 
-    private async Task<IReadOnlyList<HostGpuProcess>> ReadGpuProcessesAsync(
+    internal async Task<IReadOnlyList<HostGpuProcess>> ReadGpuProcessesAsync(
         List<string> warnings, CancellationToken token)
     {
         try

@@ -1,3 +1,12 @@
+## 2026-12-31 — Other programs on a server, engine schedules (source; CI pending)
+
+- Request (owner): update the engines per server on a chosen schedule, from minutes to weekly; stop the other processes and keep them from starting at boot, to clean the machine and sort out the network side.
+- Finding: the 61 GiB "Other processes" on the Spark are `llmproxy-llama.service` and `llmproxy-laya.service`, set up by hand; no enabled deployment routes to them.
+- Engine schedules existed (daily, per engine). Added interval/weekly/check-only and a server rule (`*` policy row); runs check the registry first so short intervals do not pull or rebuild needlessly.
+- Host workloads: new Agent endpoints (and relay allow-list), gateway `/api/admin/host-workloads`, protected list enforced by the Agent. This reverses the earlier decision to expose no way to stop host processes, at the owner's request.
+- Validation: backend 955, Vitest 143, Playwright 123; Agent against a real systemd in an unprivileged container (system and user service stop/disable/restore, manual process, protected refusal).
+- Not verified: the DGX Spark, real Docker containers of other applications.
+
 ## 2026-12-31 — Qwen3-TTS memory thresholds (source; CI pending)
 
 - Owner asked to check online whether the thresholds were right. Published BF16 figures for the 1.7B models: GPU 4–6.6 GiB, process RAM 2–5.6 GiB. System RAM minimum 16→8, recommended 24→16; GPU memory unchanged. A test keeps the observed Spark state (121.6 total, 34 free) from reading *insufficient*.

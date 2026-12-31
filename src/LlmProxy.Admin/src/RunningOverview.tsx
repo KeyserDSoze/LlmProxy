@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import { kindInfo, surfaceOf, urlForModelKind } from './modelKinds'
 import { AdminLink } from './UiPrimitives'
+import ServerWorkloads from './ServerWorkloads'
 import { useT } from './uiPreferences'
 import type { TranslationKey } from './uiPreferences'
 import type { FleetAdvice, FleetModel, FleetNode, FleetOverview, FleetPool, FleetSegment } from './types'
@@ -20,7 +21,7 @@ function installedUrl(nodeId: string, surface?: string | null) {
 }
 
 /** One page answering, per server: what is running, what holds the memory, and what could be freed. */
-export default function RunningOverview() {
+export default function RunningOverview({ canWrite = false }: { canWrite?: boolean }) {
   const t = useT()
   const [overview, setOverview] = useState<FleetOverview | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -56,11 +57,11 @@ export default function RunningOverview() {
       <strong>{t('running.noServers')}</strong>
       <AdminLink className="buttonLink secondary" href="/admin/infrastructure?section=fleet">{t('nav.infrastructure')} →</AdminLink>
     </section>}
-    {overview?.nodes.map(node => <ServerCard key={node.id} node={node} />)}
+    {overview?.nodes.map(node => <ServerCard key={node.id} node={node} canWrite={canWrite} readAt={overview.observedAtUtc} />)}
   </div>
 }
 
-function ServerCard({ node }: { node: FleetNode }) {
+function ServerCard({ node, canWrite, readAt }: { node: FleetNode; canWrite: boolean; readAt: string }) {
   const t = useT()
   const active = node.models.filter(model => model.active)
   const inactive = node.models.filter(model => !model.active)
@@ -99,17 +100,9 @@ function ServerCard({ node }: { node: FleetNode }) {
       </table></div>}
     </div>
 
-    {node.others.length > 0 && <div className="runningSection">
-      <h3>{t('running.others')}</h3>
-      <p className="muted">{t(node.memoryAttributed ? 'running.othersDesc' : 'running.othersUnmatched')}</p>
-      <div className="tableScroll"><table>
-        <thead><tr><th>{t('running.process')}</th><th>{t('running.service')}</th><th>{t('running.kindOfMemory')}</th><th>{t('running.memory')}</th></tr></thead>
-        <tbody>{node.others.map((process, index) => <tr key={process.source + process.name + index}>
-          <td className="mono">{process.name}</td><td className="mono">{process.unit ?? '—'}</td>
-          <td>{t(('running.source.' + process.source) as TranslationKey)}</td><td>{gib(process.gib)}</td>
-        </tr>)}</tbody>
-      </table></div>
-    </div>}
+    {node.managed && node.agentOnline
+      ? <ServerWorkloads nodeId={node.id} nodeName={node.name} canWrite={canWrite} readAt={readAt} fallback={<OtherMemory node={node} />} />
+      : <OtherMemory node={node} />}
 
     {inactive.length > 0 && <details className="runningSection">
       <summary>{t('running.inactive')} ({inactive.length})</summary>
@@ -119,6 +112,22 @@ function ServerCard({ node }: { node: FleetNode }) {
       </li>)}</ul>
     </details>}
   </section>
+}
+
+function OtherMemory({ node }: { node: FleetNode }) {
+  const t = useT()
+  if (node.others.length === 0) return null
+  return <div className="runningSection">
+    <h3>{t('running.others')}</h3>
+    <p className="muted">{t(node.memoryAttributed ? 'running.othersDesc' : 'running.othersUnmatched')}</p>
+    <div className="tableScroll"><table>
+      <thead><tr><th>{t('running.process')}</th><th>{t('running.service')}</th><th>{t('running.kindOfMemory')}</th><th>{t('running.memory')}</th></tr></thead>
+      <tbody>{node.others.map((process, index) => <tr key={process.source + process.name + index}>
+        <td className="mono">{process.name}</td><td className="mono">{process.unit ?? '—'}</td>
+        <td>{t(('running.source.' + process.source) as TranslationKey)}</td><td>{gib(process.gib)}</td>
+      </tr>)}</tbody>
+    </table></div>
+  </div>
 }
 
 function MemoryBar({ pool, names }: { pool: FleetPool; names: (string | null | undefined)[] }) {

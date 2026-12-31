@@ -377,6 +377,10 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
             b.Property<Guid>("NodeId").HasColumnType("uuid");
             b.Property<string>("EngineId").HasMaxLength(40).HasColumnType("character varying(40)");
             b.Property<bool>("AutoUpdate").HasColumnType("boolean");
+            b.Property<bool>("CheckOnly").HasColumnType("boolean");
+            b.Property<string>("Frequency").IsRequired().ValueGeneratedOnAdd().HasMaxLength(10).HasColumnType("character varying(10)").HasDefaultValue("daily");
+            b.Property<int>("IntervalMinutes").ValueGeneratedOnAdd().HasColumnType("integer").HasDefaultValue(60);
+            b.Property<int>("Weekday").HasColumnType("integer");
             b.Property<DateTimeOffset?>("LastAttemptAtUtc").HasColumnType("timestamp with time zone");
             b.Property<string>("LastMessage").HasMaxLength(600).HasColumnType("character varying(600)");
             b.Property<DateTimeOffset?>("LastRunAtUtc").HasColumnType("timestamp with time zone");

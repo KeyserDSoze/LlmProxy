@@ -256,7 +256,7 @@ export default function App({ initialView = 'dashboard' }: { initialView?: View 
               <Dashboard overview={overview} nodes={nodes} routing={routing} metricsSummary={metricsSummary} />
               <OperatorStart nodes={nodes} models={models} deployments={deployments} canWrite={canWrite} />
             </>}
-            {view === 'running' && <RunningOverview />}
+            {view === 'running' && <RunningOverview canWrite={canWrite} />}
             {view === 'infrastructure' && <InfrastructureExperience nodes={nodes} models={models} deployments={deployments} hardware={hardware} canWrite={canWrite} refresh={refresh} />}
             {view === 'catalog' && <ModelHardwareExperience nodes={nodes} models={models} deployments={deployments}
               canWrite={canWrite} refresh={refresh} mode="models" defaultPanel="catalog" kind={modelKind} />}

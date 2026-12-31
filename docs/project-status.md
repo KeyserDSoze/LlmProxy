@@ -1,3 +1,7 @@
+## 2026-12-31 — Other programs on a server, engine schedules (source; CI pending)
+
+What's running lists other programs with ports and boot start and can stop, disable and restore them; engine schedules gained minute intervals, weekly, check-only and a server-wide rule (migration `AddEngineScheduleOptions`). Production is on 0.2.94. The Spark runs a hand-installed `llmproxy-llama.service` (llama-server, about 57 GiB) and `llmproxy-laya.service` (3.8 GiB) that no enabled deployment uses. Exact resume point: release; the owner updates gateway **and** Spark Agent; stop and disable those two services from What's running if nobody calls them directly; set the engine rule.
+
 ## 2026-12-31 — Production on 0.2.94; Qwen3-TTS thresholds lowered
 
 The owner updated the gateway and the Spark Agent to 0.2.94; no Cloudflare restriction wanted on `/api/admin` or `/mcp`. Qwen3-TTS system RAM minimum lowered to 8 GiB (source; needs release and gateway update). Exact resume point: release, gateway update by the owner, install `qwen3-tts-voice-design` on the Spark, try an Italian sentence and read the real memory in *What's running*. No management key has been created for agents yet.

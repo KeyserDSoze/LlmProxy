@@ -23,7 +23,8 @@ internal sealed record AgentEngineCheck(string Id, string Status, string? Detail
 public static class RuntimeEngineAdminEndpoints
 {
     public sealed record EngineJobRequest(string Action, bool RestartModels = false);
-    public sealed record EnginePolicyRequest(bool AutoUpdate, string UpdateAtLocal, string TimeZone, bool RestartModels = true);
+    public sealed record EnginePolicyRequest(bool AutoUpdate, string UpdateAtLocal, string TimeZone, bool RestartModels = true,
+        string Frequency = "daily", int IntervalMinutes = 60, int Weekday = 0, bool CheckOnly = false);
 
     public static IEndpointRouteBuilder MapRuntimeEngineAdminEndpoints(this IEndpointRouteBuilder endpoints, bool entraEnabled)
     {
@@ -37,8 +38,9 @@ public static class RuntimeEngineAdminEndpoints
             if (node is null) return Results.NotFound();
             var policies = (await db.RuntimeEnginePolicies.AsNoTracking().Where(policy => policy.NodeId == id).ToListAsync(token))
                 .ToDictionary(policy => policy.EngineId);
+            var serverPolicy = PolicyView(policies.GetValueOrDefault(RuntimeEngineSchedule.AllEngines));
             if (string.IsNullOrWhiteSpace(node.ManagementBaseAddress))
-                return Results.Ok(new { agentConfigured = false, agentAvailable = false, agentError = (string?)null, engines = Array.Empty<object>(), jobs = Array.Empty<object>() });
+                return Results.Ok(new { agentConfigured = false, agentAvailable = false, agentError = (string?)null, serverPolicy, engines = Array.Empty<object>(), jobs = Array.Empty<object>() });
             try
             {
                 var client = factory.CreateClient("node-management");
@@ -48,7 +50,7 @@ public static class RuntimeEngineAdminEndpoints
                     client, node, protector, HttpMethod.Get, "/v1/runtime-engines/jobs", null, token);
                 return Results.Ok(new
                 {
-                    agentConfigured = true, agentAvailable = true, agentError = (string?)null,
+                    agentConfigured = true, agentAvailable = true, agentError = (string?)null, serverPolicy,
                     engines = engines.Select(engine => new { engine, policy = PolicyView(policies.GetValueOrDefault(engine.Id)) }),
                     jobs
                 });
@@ -58,7 +60,7 @@ public static class RuntimeEngineAdminEndpoints
                 var message = error.StatusCode == StatusCodes.Status404NotFound
                     ? "This server's Agent is too old to manage engines. Upgrade the Agent first."
                     : error.Message;
-                return Results.Ok(new { agentConfigured = true, agentAvailable = false, agentError = message, engines = Array.Empty<object>(), jobs = Array.Empty<object>() });
+                return Results.Ok(new { agentConfigured = true, agentAvailable = false, agentError = message, serverPolicy, engines = Array.Empty<object>(), jobs = Array.Empty<object>() });
             }
         });
 
@@ -145,31 +147,16 @@ public static class RuntimeEngineAdminEndpoints
             catch (NodeModelManagementEndpoints.AgentException error) { return AgentProblem(error); }
         });
 
-        var policy = group.MapPut("/nodes/{id:guid}/{engineId}/policy", async (Guid id, string engineId, EnginePolicyRequest request,
+        var policy = group.MapPut("/nodes/{id:guid}/{engineId}/policy", (Guid id, string engineId, EnginePolicyRequest request,
             GatewayDbContext db, HttpContext http, CancellationToken token) =>
-        {
-            if (!ValidEngineId(engineId)) return Results.BadRequest(new { error = "invalid_engine_request" });
-            if (!RuntimeEngineSchedule.TryParseTime(request.UpdateAtLocal, out _))
-                return Results.BadRequest(new { error = "invalid_time", message = "The time must be HH:mm, for example 03:30." });
-            if (RuntimeEngineSchedule.ResolveZone(request.TimeZone) is null)
-                return Results.BadRequest(new { error = "invalid_time_zone", message = "Use an IANA time zone such as Europe/Rome." });
-            if (!await db.Nodes.AnyAsync(item => item.Id == id, token)) return Results.NotFound();
+            ValidEngineId(engineId)
+                ? SavePolicyAsync(id, engineId, request, db, http, token)
+                : Task.FromResult(Results.BadRequest(new { error = "invalid_engine_request" })));
 
-            var row = await db.RuntimeEnginePolicies.SingleOrDefaultAsync(item => item.NodeId == id && item.EngineId == engineId, token);
-            if (row is null) db.RuntimeEnginePolicies.Add(row = new RuntimeEnginePolicyRecord { NodeId = id, EngineId = engineId });
-            var scheduleChanged = row.AutoUpdate != request.AutoUpdate || row.UpdateAtLocal != request.UpdateAtLocal || row.TimeZone != request.TimeZone;
-            row.RestartModels = request.RestartModels;
-            row.AutoUpdate = request.AutoUpdate;
-            row.UpdateAtLocal = request.UpdateAtLocal;
-            row.TimeZone = request.TimeZone;
-            row.UpdatedAtUtc = DateTimeOffset.UtcNow;
-            // Choosing a new time today must not be answered by a run that already happened under the old schedule.
-            if (scheduleChanged) { row.LastRunAtUtc = null; row.LastAttemptAtUtc = null; }
-            NodeModelManagementEndpoints.AddAudit(db, ManagedModelOperations.Caller.From(http), "engine.policy", "node", id.ToString(),
-                new { engine = engineId, request.AutoUpdate, request.UpdateAtLocal, request.TimeZone, request.RestartModels });
-            await db.SaveChangesAsync(token);
-            return Results.Ok(PolicyView(row));
-        });
+        // One rule for every installed engine of the server that has no schedule of its own.
+        var serverRule = group.MapPut("/nodes/{id:guid}/policy", (Guid id, EnginePolicyRequest request, GatewayDbContext db,
+            HttpContext http, CancellationToken token) =>
+            SavePolicyAsync(id, RuntimeEngineSchedule.AllEngines, request, db, http, token));
 
         if (entraEnabled)
         {
@@ -178,9 +165,44 @@ public static class RuntimeEngineAdminEndpoints
             cancel.RequireAuthorization("AdminWrite");
             remove.RequireAuthorization("AdminWrite");
             policy.RequireAuthorization("AdminWrite");
+            serverRule.RequireAuthorization("AdminWrite");
         }
 
         return endpoints;
+    }
+
+    private static async Task<IResult> SavePolicyAsync(Guid id, string engineId, EnginePolicyRequest request, GatewayDbContext db,
+        HttpContext http, CancellationToken token)
+    {
+        if (!RuntimeEngineSchedule.TryParseTime(request.UpdateAtLocal, out _))
+            return Results.BadRequest(new { error = "invalid_time", message = "The time must be HH:mm, for example 03:30." });
+        if (RuntimeEngineSchedule.ResolveZone(request.TimeZone) is null)
+            return Results.BadRequest(new { error = "invalid_time_zone", message = "Use an IANA time zone such as Europe/Rome." });
+        if (request.Frequency is not (RuntimeEngineSchedule.Daily or RuntimeEngineSchedule.Weekly or RuntimeEngineSchedule.Interval) ||
+            request.Weekday is < 0 or > 6 ||
+            request.IntervalMinutes is < RuntimeEngineSchedule.MinimumIntervalMinutes or > RuntimeEngineSchedule.MaximumIntervalMinutes)
+            return Results.BadRequest(new { error = "invalid_schedule", message = "Frequency is daily, weekly or interval (5 to 1440 minutes); weekday is 0 (Sunday) to 6." });
+        if (!await db.Nodes.AnyAsync(item => item.Id == id, token)) return Results.NotFound();
+
+        var row = await db.RuntimeEnginePolicies.SingleOrDefaultAsync(item => item.NodeId == id && item.EngineId == engineId, token);
+        if (row is null) db.RuntimeEnginePolicies.Add(row = new RuntimeEnginePolicyRecord { NodeId = id, EngineId = engineId });
+        var scheduleChanged = row.AutoUpdate != request.AutoUpdate || row.UpdateAtLocal != request.UpdateAtLocal || row.TimeZone != request.TimeZone ||
+            row.Frequency != request.Frequency || row.IntervalMinutes != request.IntervalMinutes || row.Weekday != request.Weekday || row.CheckOnly != request.CheckOnly;
+        row.RestartModels = request.RestartModels;
+        row.AutoUpdate = request.AutoUpdate;
+        row.UpdateAtLocal = request.UpdateAtLocal;
+        row.TimeZone = request.TimeZone;
+        row.Frequency = request.Frequency;
+        row.IntervalMinutes = request.IntervalMinutes;
+        row.Weekday = request.Weekday;
+        row.CheckOnly = request.CheckOnly;
+        row.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        // Choosing a new time today must not be answered by a run that already happened under the old schedule.
+        if (scheduleChanged) { row.LastRunAtUtc = null; row.LastAttemptAtUtc = null; }
+        NodeModelManagementEndpoints.AddAudit(db, ManagedModelOperations.Caller.From(http), "engine.policy", "node", id.ToString(),
+            new { engine = engineId, request.AutoUpdate, request.Frequency, request.UpdateAtLocal, request.Weekday, request.IntervalMinutes, request.TimeZone, request.CheckOnly, request.RestartModels });
+        await db.SaveChangesAsync(token);
+        return Results.Ok(PolicyView(row));
     }
 
     /// <summary>Waits for the Agent's update job and, only if it really changed the image, restarts the models that use the engine.</summary>
@@ -220,6 +242,10 @@ public static class RuntimeEngineAdminEndpoints
         updateAtLocal = policy?.UpdateAtLocal ?? "03:00",
         timeZone = policy?.TimeZone ?? "UTC",
         restartModels = policy?.RestartModels ?? true,
+        frequency = policy?.Frequency ?? RuntimeEngineSchedule.Daily,
+        intervalMinutes = policy?.IntervalMinutes ?? 60,
+        weekday = policy?.Weekday ?? 0,
+        checkOnly = policy?.CheckOnly ?? false,
         lastRunAtUtc = policy?.LastRunAtUtc,
         lastResult = policy?.LastResult,
         lastMessage = policy?.LastMessage

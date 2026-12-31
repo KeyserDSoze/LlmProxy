@@ -15,6 +15,7 @@ builder.Services.AddSingleton(options);
 builder.Services.AddSingleton<ProcessRunner>();
 builder.Services.AddSingleton<HardwareInventoryReader>();
 builder.Services.AddSingleton<NodeResourceDiagnostics>();
+builder.Services.AddSingleton<HostWorkloadService>();
 builder.Services.AddSingleton<GpuRuntimeSafety>();
 builder.Services.AddSingleton<NodeHostPreparer>();
 builder.Services.AddSingleton<ManagedModelRegistry>();
@@ -53,6 +54,12 @@ app.MapGet("/v1/system/resources", async (NodeResourceDiagnostics diagnostics, C
     Results.Ok(await diagnostics.ReadAsync(token)));
 app.MapGet("/v1/models", async (DockerModelRuntimeManager manager, BootstrapTracker bootstrap, CancellationToken cancellationToken) =>
     Results.Ok(bootstrap.Annotate(await manager.ListAsync(cancellationToken))));
+// Programs and containers LlmProxy did not start: list, stop (optionally not at boot), bring back.
+app.MapGet("/v1/host/workloads", async (HostWorkloadService workloads, CancellationToken token) => Results.Ok(await workloads.ListAsync(token)));
+app.MapPost("/v1/host/workloads/stop", (HostWorkloadStopRequest request, HostWorkloadService workloads, CancellationToken token) =>
+    Run(() => workloads.StopAsync(request.Key, request.DisableAtBoot, token)));
+app.MapPost("/v1/host/workloads/restore", (HostWorkloadRestoreRequest request, HostWorkloadService workloads, CancellationToken token) =>
+    Run(() => workloads.RestoreAsync(request.Key, token)));
 // Write-only: the token is never returned, only whether and for which account it is configured.
 app.MapGet("/v1/settings/huggingface", (HuggingFaceCredentialStore store) => Results.Ok(store.Status()));
 app.MapPut("/v1/settings/huggingface", async (HuggingFaceTokenRequest request, HuggingFaceCredentialStore store,
@@ -167,3 +174,11 @@ app.MapDelete("/v1/models/{installationId}", async (string installationId, Docke
 });
 
 app.Run();
+
+static async Task<IResult> Run(Func<Task<HostWorkloadResult>> work)
+{
+    try { return Results.Ok(await work()); }
+    catch (KeyNotFoundException error) { return Results.NotFound(new { error = error.Message }); }
+    catch (Exception error) when (error is InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception)
+    { return Results.Conflict(new { error = error.Message }); }
+}

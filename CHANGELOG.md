@@ -1,3 +1,9 @@
+## Unreleased — Clean up a server, and engine update schedules
+
+- **What's running** now lists the other programs on a server with their open ports and whether they start at boot, and can **stop** them, keep them from starting at boot and **start them again**. LlmProxy, Docker, SSH, networking and system services are protected. Needs the updated Agent. See `docs/host-workloads.md`.
+- **Engine schedules**: every few minutes, daily or weekly; install the newer version or only say there is one; and one rule for every engine of a server.
+- Database migration `AddEngineScheduleOptions` (new columns with defaults; existing daily schedules are unchanged).
+
 ## Unreleased — Lower memory requirement for Qwen3-TTS
 
 - The curated Qwen3-TTS models now need 8 GiB of system RAM instead of 16 (16 GiB together with GPU memory on a DGX Spark, was 24), based on published measurements. See `docs/managed-text-to-speech.md`.

@@ -3,7 +3,7 @@ import { api } from './api'
 import { kindInfo, parseModelKind } from './modelKinds'
 import { Modal } from './UiPrimitives'
 import { useT } from './uiPreferences'
-import type { EngineEntry, EngineJob, EnginesOverview, EngineUpdateCheck, Node } from './types'
+import type { EngineEntry, EngineJob, EnginePolicy, EngineSchedule, EnginesOverview, EngineUpdateCheck, Node } from './types'
 
 const activeStates = new Set(['queued', 'running'])
 
@@ -29,7 +29,27 @@ function rememberNode(id: string) {
 function browserZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } catch { return 'UTC' } }
 
 const resultText: Record<string, string> = {
-  updated: 'Updated', up_to_date: 'Already up to date', skipped: 'Skipped', failed: 'Failed', waiting: 'Waiting to retry'
+  updated: 'Updated', up_to_date: 'Already up to date', skipped: 'Skipped', failed: 'Failed', waiting: 'Waiting to retry',
+  update_available: 'Update available', not_checkable: 'Comes with the Agent', unknown: 'Could not check'
+}
+
+const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+function when(policy: EnginePolicy) {
+  if (policy.frequency === 'interval') return `Every ${policy.intervalMinutes} minutes`
+  if (policy.frequency === 'weekly') return `Every ${weekdays[policy.weekday ?? 0]} at ${policy.updateAtLocal}`
+  return `Daily at ${policy.updateAtLocal}`
+}
+
+function ScheduleSummary({ policy }: { policy: EnginePolicy }) {
+  return <><strong>{when(policy)}</strong><div className="muted">{policy.frequency === 'interval' ? '' : policy.timeZone + ' · '}
+    {policy.checkOnly ? 'only checks' : policy.restartModels === false ? 'models are not restarted' : 'restarts running models'}</div></>
+}
+
+function LastRun({ policy }: { policy: EnginePolicy }) {
+  if (!policy.lastResult) return null
+  return <div className="muted" title={policy.lastMessage ?? undefined}>Last: {resultText[policy.lastResult] ?? policy.lastResult}
+    {policy.lastRunAtUtc ? ` · ${new Date(policy.lastRunAtUtc).toLocaleString()}` : ''}</div>
 }
 
 /**
@@ -46,11 +66,11 @@ export default function EnginesExperience({ nodes, canWrite }: { nodes: Node[]; 
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  const [policyFor, setPolicyFor] = useState<EngineEntry | null>(null)
-  const [enabled, setEnabled] = useState(false)
-  const [time, setTime] = useState('03:00')
-  const [zone, setZone] = useState('UTC')
-  const [restartAfterPolicy, setRestartAfterPolicy] = useState(true)
+  // 'all' is the rule for every engine of the server without a schedule of its own.
+  const [policyFor, setPolicyFor] = useState<EngineEntry | 'all' | null>(null)
+  const [schedule, setSchedule] = useState<EngineSchedule>({ autoUpdate: false, updateAtLocal: '03:00', timeZone: 'UTC',
+    restartModels: true, frequency: 'daily', intervalMinutes: 60, weekday: 0, checkOnly: false })
+  const change = (patch: Partial<EngineSchedule>) => setSchedule(current => ({ ...current, ...patch }))
   const [updateFor, setUpdateFor] = useState<EngineEntry | null>(null)
   const [restartAfterUpdate, setRestartAfterUpdate] = useState(true)
   const finished = useRef(new Set<string>())
@@ -131,20 +151,27 @@ export default function EnginesExperience({ nodes, canWrite }: { nodes: Node[]; 
 
   const cancel = (job: EngineJob) => guarded(job.engineId, async () => { await api.cancelEngineJob(nodeId, job.id); await load(true) })
 
-  function openPolicy(entry: EngineEntry) {
-    setPolicyFor(entry)
-    setEnabled(entry.policy.autoUpdate)
-    setTime(entry.policy.updateAtLocal)
-    setZone(entry.policy.autoUpdate ? entry.policy.timeZone : browserZone())
-    setRestartAfterPolicy(entry.policy.restartModels ?? true)
+  function openPolicy(target: EngineEntry | 'all') {
+    const policy = target === 'all' ? overview?.serverPolicy : target.policy
+    setPolicyFor(target)
+    setSchedule({
+      autoUpdate: policy?.autoUpdate ?? false, updateAtLocal: policy?.updateAtLocal ?? '03:00',
+      timeZone: policy?.autoUpdate ? policy.timeZone : browserZone(), restartModels: policy?.restartModels ?? true,
+      frequency: (policy?.frequency ?? 'daily') as EngineSchedule['frequency'], intervalMinutes: policy?.intervalMinutes ?? 60,
+      weekday: policy?.weekday ?? 0, checkOnly: policy?.checkOnly ?? false
+    })
   }
 
   async function savePolicy(event: FormEvent) {
     event.preventDefault()
     if (!policyFor) return
-    await guarded(policyFor.engine.id, async () => {
-      await api.saveEnginePolicy(nodeId, policyFor.engine.id, { autoUpdate: enabled, updateAtLocal: time, timeZone: zone.trim(), restartModels: restartAfterPolicy })
-      setMessage(enabled ? `${policyFor.engine.label} will update every day at ${time} (${zone}).` : `Automatic updates for ${policyFor.engine.label} are off.`)
+    const target = policyFor
+    const name = target === 'all' ? 'every installed engine' : target.engine.label
+    await guarded(target === 'all' ? '*' : target.engine.id, async () => {
+      const body = { ...schedule, timeZone: schedule.timeZone.trim() }
+      if (target === 'all') await api.saveServerEnginePolicy(nodeId, body)
+      else await api.saveEnginePolicy(nodeId, target.engine.id, body)
+      setMessage(body.autoUpdate ? `Schedule saved for ${name}: ${when(body).toLowerCase()}.` : `Automatic checks for ${name} are off.`)
       setPolicyFor(null)
       await load(true)
     })
@@ -175,6 +202,16 @@ export default function EnginesExperience({ nodes, canWrite }: { nodes: Node[]; 
     {overview && !overview.agentConfigured && <div className="notice">This server has no management Agent, so its engines cannot be managed from here. Pair the Agent under Fleet & access.</div>}
     {overview?.agentConfigured && !overview.agentAvailable && <div className="error" role="alert">{overview.agentError ?? 'The Agent did not answer.'}</div>}
 
+    {overview?.agentAvailable && <section className="panel pageToolbar" aria-label="Rule for every engine">
+      <div>
+        <h2>Every engine on this server</h2>
+        {overview.serverPolicy?.autoUpdate
+          ? <div><ScheduleSummary policy={overview.serverPolicy} /><LastRun policy={overview.serverPolicy} /></div>
+          : <p className="muted">No rule: engines are only checked or updated when you ask, or by their own schedule below. A rule here covers every installed engine without a schedule of its own, including ones you install later.</p>}
+      </div>
+      {canWrite && <div className="actions"><button className="secondary" disabled={busy !== null} onClick={() => openPolicy('all')}>Set rule…</button></div>}
+    </section>}
+
     {overview?.agentAvailable && <section className="panel">
       <div className="panelTitle"><h2>Engines on this server</h2><span>{installed} of {entries.length} installed</span></div>
       <div className="tableScroll"><table>
@@ -198,12 +235,15 @@ export default function EnginesExperience({ nodes, canWrite }: { nodes: Node[]; 
             <td>{engine.installed ? <>
               <div>{engine.runningContainers} running</div>
               <div className="muted">{engine.installations} installed model{engine.installations === 1 ? '' : 's'}</div></> : <span className="muted">—</span>}</td>
-            <td>{!engine.installed ? <span className="muted">—</span> : !verdict ? <span className="muted">Not checked</span>
+            <td>{!engine.installed ? <span className="muted">—</span> : !verdict && policy.lastResult === 'update_available'
+              ? <span className="pill pill-warning" title={policy.lastMessage ?? undefined}><i aria-hidden="true" />Update available</span>
+              : !verdict ? <span className="muted">Not checked</span>
               : <span className={'pill ' + (verdict.status === 'update_available' ? 'pill-warning' : verdict.status === 'up_to_date' ? 'pill-success' : 'pill-neutral')} title={verdict.detail ?? undefined}>
                 <i aria-hidden="true" />{verdict.status === 'update_available' ? 'Update available' : verdict.status === 'up_to_date' ? 'Up to date'
                   : verdict.status === 'not_applicable' ? 'Rebuild to refresh' : 'Cannot tell'}</span>}</td>
-            <td>{policy.autoUpdate ? <><strong>Daily at {policy.updateAtLocal}</strong><div className="muted">{policy.timeZone}{policy.restartModels === false ? ' · models are not restarted' : ' · restarts running models'}</div></> : <span className="muted">Off</span>}
-              {policy.lastResult && <div className="muted" title={policy.lastMessage ?? undefined}>Last: {resultText[policy.lastResult] ?? policy.lastResult}{policy.lastRunAtUtc ? ` · ${new Date(policy.lastRunAtUtc).toLocaleString()}` : ''}</div>}</td>
+            <td>{policy.autoUpdate ? <ScheduleSummary policy={policy} />
+              : <span className="muted">{overview.serverPolicy?.autoUpdate && engine.installed ? 'Follows the server rule' : 'Off'}</span>}
+              <LastRun policy={policy} /></td>
             {canWrite && <td><div className="actions">
               {job ? <button className="secondary" disabled={working} onClick={() => void cancel(job)}>Cancel</button> : <>
                 {!engine.installed && <button className="primary" disabled={working || busy !== null} onClick={() => void start(entry, 'install')}>Install</button>}
@@ -234,14 +274,28 @@ export default function EnginesExperience({ nodes, canWrite }: { nodes: Node[]; 
       </form>
     </Modal>
 
-    <Modal open={policyFor !== null} title={`Automatic update · ${policyFor?.engine.label ?? ''}`}
-      description="Every day at the chosen time the server checks this engine and updates it if a newer version exists." onClose={() => setPolicyFor(null)}>
+    <Modal open={policyFor !== null} title={`Automatic update · ${policyFor === 'all' ? 'every engine' : policyFor?.engine.label ?? ''}`}
+      description="The gateway asks the server on this schedule, and updates the engine or only tells you." onClose={() => setPolicyFor(null)}>
       <form className="formPanel" onSubmit={event => void savePolicy(event)}>
-        <label className="inlineCheck"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /> Update automatically</label>
-        <label>Time<input aria-label="Update time" type="time" value={time} disabled={!enabled} onChange={event => setTime(event.target.value)} required /></label>
-        <label>Time zone<input aria-label="Time zone" value={zone} disabled={!enabled} placeholder="Europe/Rome" onChange={event => setZone(event.target.value)} required /></label>
-        <label className="inlineCheck"><input type="checkbox" checked={restartAfterPolicy} disabled={!enabled} onChange={event => setRestartAfterPolicy(event.target.checked)} /> Restart the running models after an update, so they use the new version</label>
-        <p className="muted">Only installed engines are updated; one that is not installed is skipped. With the box above ticked, running models are restarted one at a time (taken out of routing first, requests in flight allowed to finish) and are unavailable while they reload, which can take several minutes; without it they keep the version they started with until they next start. If the server is unreachable at that time, it is retried for the next 12 hours.</p>
+        <label className="inlineCheck"><input type="checkbox" checked={schedule.autoUpdate} onChange={event => change({ autoUpdate: event.target.checked })} /> Check automatically</label>
+        <label>How often<select aria-label="How often" value={schedule.frequency} disabled={!schedule.autoUpdate}
+          onChange={event => change({ frequency: event.target.value as EngineSchedule['frequency'] })}>
+          <option value="interval">Every few minutes</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>
+        {schedule.frequency === 'interval'
+          ? <label>Minutes between checks<input aria-label="Minutes between checks" type="number" min={5} max={1440} value={schedule.intervalMinutes}
+              disabled={!schedule.autoUpdate} onChange={event => change({ intervalMinutes: Number(event.target.value) })} required /></label>
+          : <>
+            {schedule.frequency === 'weekly' && <label>Day<select aria-label="Day of the week" value={schedule.weekday} disabled={!schedule.autoUpdate}
+              onChange={event => change({ weekday: Number(event.target.value) })}>
+              {weekdays.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>}
+            <label>Time<input aria-label="Update time" type="time" value={schedule.updateAtLocal} disabled={!schedule.autoUpdate} onChange={event => change({ updateAtLocal: event.target.value })} required /></label>
+            <label>Time zone<input aria-label="Time zone" value={schedule.timeZone} disabled={!schedule.autoUpdate} placeholder="Europe/Rome" onChange={event => change({ timeZone: event.target.value })} required /></label>
+          </>}
+        <label>When a newer version exists<select aria-label="When a newer version exists" value={schedule.checkOnly ? 'tell' : 'install'} disabled={!schedule.autoUpdate}
+          onChange={event => change({ checkOnly: event.target.value === 'tell' })}>
+          <option value="install">Install it</option><option value="tell">Only tell me</option></select></label>
+        {!schedule.checkOnly && <label className="inlineCheck"><input type="checkbox" checked={schedule.restartModels} disabled={!schedule.autoUpdate} onChange={event => change({ restartModels: event.target.checked })} /> Restart the running models after an update, so they use the new version</label>}
+        <p className="muted">Only installed engines are touched. A restart takes each model out of routing, lets its requests finish and reloads it, which can take several minutes. Some engines, llama.cpp among them, publish new versions several times a day: with a short interval and restart on, their models reload each time. Engines built by the Agent have nothing to check: they are rebuilt only on a daily or weekly schedule that installs.</p>
         <div className="actions"><button className="primary" disabled={busy !== null}>Save</button>
           <button type="button" className="secondary" onClick={() => setPolicyFor(null)}>Cancel</button></div>
       </form>

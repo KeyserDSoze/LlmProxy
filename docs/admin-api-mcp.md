@@ -9,7 +9,7 @@ Admin → **API credentials** → *Administration keys (API & MCP)* → **Create
 | Access | Can |
 | --- | --- |
 | `read` | every `GET`: servers, what is running, models, jobs, usage, metrics, audit, update status, key names |
-| `manage` | also every change: install, start, stop, remove and publish models, servers, engines, gateway and Agent updates, inference keys, users, limits |
+| `manage` | also every change: install, start, stop, remove and publish models, servers, engines and their schedules, other programs on a server, gateway and Agent updates, inference keys, users, limits |
 
 Management keys are separate from inference keys: an inference key cannot get this permission, and a management key is refused on `/v1`.
 

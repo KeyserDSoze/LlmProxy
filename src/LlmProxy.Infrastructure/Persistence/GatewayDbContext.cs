@@ -286,6 +286,8 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             entity.Property(x => x.UpdateAtLocal).HasMaxLength(5).IsRequired();
             entity.Property(x => x.TimeZone).HasMaxLength(100).IsRequired();
             entity.Property(x => x.RestartModels).HasDefaultValue(true);
+            entity.Property(x => x.Frequency).HasMaxLength(10).IsRequired().HasDefaultValue("daily");
+            entity.Property(x => x.IntervalMinutes).HasDefaultValue(60);
             entity.Property(x => x.LastResult).HasMaxLength(20);
             entity.Property(x => x.LastMessage).HasMaxLength(600);
         });

@@ -44,12 +44,12 @@ public sealed class RuntimeEngineUpdateWorker(IServiceScopeFactory scopes, ILogg
                 .Select(policy => (policy.NodeId, policy.EngineId)).ToList();
         }
 
-        // One node at a time: an Agent runs one engine operation at a time.
+        // One node at a time: an Agent runs one engine operation at a time. Own schedules first, then the server rule.
         foreach (var group in due.GroupBy(item => item.NodeId))
-            foreach (var (nodeId, engineId) in group)
+            foreach (var (nodeId, engineId) in group.OrderBy(item => item.EngineId == RuntimeEngineSchedule.AllEngines))
             {
                 if (token.IsCancellationRequested) return;
-                if (await ClaimAsync(nodeId, engineId, token)) await UpdateOneAsync(nodeId, engineId, token);
+                if (await ClaimAsync(nodeId, engineId, token)) await RunPolicyAsync(nodeId, engineId, token);
             }
     }
 
@@ -58,39 +58,82 @@ public sealed class RuntimeEngineUpdateWorker(IServiceScopeFactory scopes, ILogg
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<GatewayDbContext>();
+        var policy = await db.RuntimeEnginePolicies.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.NodeId == nodeId && item.EngineId == engineId, token);
+        if (policy is null) return false;
         var now = DateTimeOffset.UtcNow;
-        var retryBefore = now - RuntimeEngineSchedule.RetryInterval;
+        var retryBefore = now - RuntimeEngineSchedule.RetryAfter(policy);
         var claimed = await db.RuntimeEnginePolicies
-            .Where(policy => policy.NodeId == nodeId && policy.EngineId == engineId && policy.AutoUpdate &&
-                (policy.LastAttemptAtUtc == null || policy.LastAttemptAtUtc <= retryBefore))
-            .ExecuteUpdateAsync(set => set.SetProperty(policy => policy.LastAttemptAtUtc, now), token);
+            .Where(item => item.NodeId == nodeId && item.EngineId == engineId && item.AutoUpdate &&
+                (item.LastAttemptAtUtc == null || item.LastAttemptAtUtc <= retryBefore))
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.LastAttemptAtUtc, now), token);
         return claimed == 1;
     }
 
-    private async Task UpdateOneAsync(Guid nodeId, string engineId, CancellationToken token)
+    private sealed record Outcome(string EngineId, string Label, string Result, string Message);
+
+    private async Task RunPolicyAsync(Guid nodeId, string policyId, CancellationToken token)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<GatewayDbContext>();
         var factory = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>();
         var protector = scope.ServiceProvider.GetRequiredService<UpstreamCredentialProtector>();
         var node = await db.Nodes.AsNoTracking().SingleOrDefaultAsync(item => item.Id == nodeId, token);
-        string result, message;
+        var policies = await db.RuntimeEnginePolicies.AsNoTracking().Where(item => item.NodeId == nodeId).ToListAsync(token);
+        var rule = policies.SingleOrDefault(item => item.EngineId == policyId);
+        if (rule is null) return;
+        var everyEngine = policyId == RuntimeEngineSchedule.AllEngines;
+
+        var outcomes = new List<Outcome>();
         var reachedAgent = true;
+        (string Result, string Message)? whole = null;
         try
         {
             if (node is null || string.IsNullOrWhiteSpace(node.ManagementBaseAddress))
-                (result, message) = ("skipped", "The server has no management Agent.");
+                whole = ("skipped", "The server has no management Agent.");
             else
             {
-                (result, message) = await RunOnAgentAsync(node, engineId, factory.CreateClient("node-management"), protector, token);
-                // A new image only reaches models that start after it; bring the running ones onto it, one at a time.
-                if (result == "updated" && (await db.RuntimeEnginePolicies.AsNoTracking()
-                        .SingleOrDefaultAsync(item => item.NodeId == nodeId && item.EngineId == engineId, token))?.RestartModels == true)
+                var client = factory.CreateClient("node-management");
+                var engines = await NodeModelManagementEndpoints.SendAgentAsync<IReadOnlyList<AgentEngine>>(
+                    client, node, protector, HttpMethod.Get, "/v1/runtime-engines", null, token);
+                var own = policies.Where(item => item.AutoUpdate).Select(item => item.EngineId).ToHashSet(StringComparer.Ordinal);
+                var targets = everyEngine
+                    ? engines.Where(engine => engine.Installed && !own.Contains(engine.Id)).ToArray()
+                    : engines.Where(engine => engine.Id == policyId).ToArray();
+                if (targets.Length == 0)
+                    whole = ("skipped", everyEngine ? "No installed engine follows this rule." : "This Agent does not know the engine.");
+                else
                 {
-                    var label = engineId;
-                    var outcome = await RuntimeEngineRestarter.RestartRunningModelsAsync(scope.ServiceProvider, nodeId, engineId, label, _ => { }, token);
-                    message += " " + outcome.Message;
-                    if (!outcome.Succeeded) result = "failed";
+                    var checks = targets.Any(engine => engine.Installed && engine.Source != "built")
+                        ? (await NodeModelManagementEndpoints.SendAgentAsync<IReadOnlyList<AgentEngineCheck>>(
+                            client, node, protector, HttpMethod.Post, "/v1/runtime-engines/check-updates", null, token))
+                            .ToDictionary(item => item.Id, item => item.Status)
+                        : [];
+                    foreach (var engine in targets)
+                    {
+                        var decision = RuntimeEngineSchedule.Decide(rule, engine.Source == "built", engine.Installed, checks.GetValueOrDefault(engine.Id));
+                        var (result, message) = (decision.Result, decision.Message);
+                        if (decision.Update)
+                        {
+                            (result, message) = await RunOnAgentAsync(node, engine.Id, client, protector, token);
+                            // A new image only reaches models that start after it; bring the running ones onto it, one at a time.
+                            if (result == "updated" && rule.RestartModels)
+                            {
+                                // The engine is updated whatever happens here: a failed restart must not hide it or skip the others.
+                                try
+                                {
+                                    var restarted = await RuntimeEngineRestarter.RestartRunningModelsAsync(scope.ServiceProvider, nodeId, engine.Id, engine.Label, _ => { }, token);
+                                    message += " " + restarted.Message;
+                                    if (!restarted.Succeeded) result = "failed";
+                                }
+                                catch (NodeModelManagementEndpoints.AgentException error)
+                                {
+                                    (result, message) = ("failed", message + " The engine is updated, but the running models could not be restarted: " + error.Message);
+                                }
+                            }
+                        }
+                        outcomes.Add(new Outcome(engine.Id, engine.Label, result, message));
+                    }
                 }
             }
         }
@@ -98,35 +141,68 @@ public sealed class RuntimeEngineUpdateWorker(IServiceScopeFactory scopes, ILogg
         {
             // Busy or unreachable: do not count the slot as done, it is retried after the retry interval.
             reachedAgent = error.StatusCode is not (null or StatusCodes.Status409Conflict);
-            (result, message) = error.StatusCode == StatusCodes.Status409Conflict
+            whole = error.StatusCode == StatusCodes.Status409Conflict
                 ? ("waiting", "The Agent was busy with another engine operation; trying again shortly.")
                 : ("waiting", "The Agent could not be reached: " + error.Message);
-            if (error.StatusCode is StatusCodes.Status404NotFound or StatusCodes.Status400BadRequest) { reachedAgent = true; result = "failed"; }
+            if (error.StatusCode is StatusCodes.Status404NotFound or StatusCodes.Status400BadRequest)
+            {
+                reachedAgent = true;
+                whole = ("failed", error.Message);
+            }
         }
 
+        await RecordAsync(db, node, nodeId, policyId, outcomes, whole, reachedAgent, token);
+    }
+
+    // Worst first: what the server rule's line says when its engines ended differently.
+    private static readonly string[] Severity = ["failed", "waiting", "updated", "update_available", "unknown", "up_to_date", "not_checkable", "skipped"];
+
+    private async Task RecordAsync(GatewayDbContext db, InferenceNode? node, Guid nodeId, string policyId, List<Outcome> outcomes,
+        (string Result, string Message)? whole, bool reachedAgent, CancellationToken token)
+    {
         var now = DateTimeOffset.UtcNow;
-        var row = await db.RuntimeEnginePolicies.SingleOrDefaultAsync(item => item.NodeId == nodeId && item.EngineId == engineId, token);
-        if (row is null) return;
-        row.LastResult = result;
-        row.LastMessage = message.Length > 600 ? message[..600] : message;
-        if (result != "waiting" && reachedAgent) row.LastRunAtUtc = now;
-        if (result is "updated" or "failed")
-            db.AuditEvents.Add(new LlmProxy.Domain.Audit.AuditEvent("scheduler", "engine.auto-update", "node", nodeId.ToString(), null,
-                JsonSerializer.Serialize(new { engine = engineId, node = node?.Name, result, message = row.LastMessage })));
+        var rows = await db.RuntimeEnginePolicies.Where(item => item.NodeId == nodeId).ToListAsync(token);
+        var rule = rows.SingleOrDefault(item => item.EngineId == policyId);
+        if (rule is null) return;
+
+        void Write(RuntimeEnginePolicyRecord row, string engine, string result, string message)
+        {
+            if (message.Length > 600) message = message[..600];
+            // A short interval repeats the same answer for hours: only a change is worth an audit line.
+            if (result is "updated" or "failed" && (result == "updated" || row.LastResult != result || row.LastMessage != message))
+                db.AuditEvents.Add(new LlmProxy.Domain.Audit.AuditEvent("scheduler", "engine.auto-update", "node", nodeId.ToString(), null,
+                    JsonSerializer.Serialize(new { engine, node = node?.Name, result, message })));
+            row.LastResult = result;
+            row.LastMessage = message;
+            if (result != "waiting" && reachedAgent) row.LastRunAtUtc = now;
+            logger.LogInformation("Engine schedule {Engine} on {Node}: {Result}", engine, node?.Name, result);
+        }
+
+        if (policyId == RuntimeEngineSchedule.AllEngines)
+        {
+            foreach (var outcome in outcomes)
+            {
+                var row = rows.SingleOrDefault(item => item.EngineId == outcome.EngineId);
+                if (row is null) db.RuntimeEnginePolicies.Add(row = new RuntimeEnginePolicyRecord { NodeId = nodeId, EngineId = outcome.EngineId });
+                Write(row, outcome.EngineId, outcome.Result, outcome.Message);
+            }
+            var result = whole?.Result ?? outcomes.Select(item => item.Result).OrderBy(item => Array.IndexOf(Severity, item)).First();
+            var message = whole?.Message ?? string.Join(" · ", outcomes.Select(item => $"{item.Label}: {item.Result.Replace('_', ' ')}"));
+            rule.LastResult = result;
+            rule.LastMessage = message.Length > 600 ? message[..600] : message;
+            if (result != "waiting" && reachedAgent) rule.LastRunAtUtc = now;
+        }
+        else
+        {
+            var (result, message) = whole ?? (outcomes[0].Result, outcomes[0].Message);
+            Write(rule, policyId, result, message);
+        }
         await db.SaveChangesAsync(token);
-        logger.LogInformation("Engine auto-update {Engine} on {Node}: {Result}", engineId, node?.Name, result);
     }
 
     private static async Task<(string Result, string Message)> RunOnAgentAsync(InferenceNode node, string engineId, HttpClient client,
         UpstreamCredentialProtector protector, CancellationToken token)
     {
-        var engines = await NodeModelManagementEndpoints.SendAgentAsync<IReadOnlyList<AgentEngine>>(
-            client, node, protector, HttpMethod.Get, "/v1/runtime-engines", null, token);
-        var engine = engines.FirstOrDefault(item => item.Id == engineId);
-        if (engine is null) return ("skipped", "This Agent does not know the engine.");
-        // Automatic updates keep installed engines current; they never install one the administrator has not chosen.
-        if (!engine.Installed) return ("skipped", "Not installed.");
-
         var job = await NodeModelManagementEndpoints.SendAgentAsync<AgentEngineJob>(client, node, protector, HttpMethod.Post,
             $"/v1/runtime-engines/{Uri.EscapeDataString(engineId)}/jobs", new { action = "update" }, token);
 

@@ -298,6 +298,7 @@ docs/versioning.md                  SemVer/release/build/supply-chain rules
 docs/operations.md                  health, acceptance, maintenance and release operations
 docs/admin-api-mcp.md               management keys, administration API and MCP server
 docs/runtime-engines.md            serving engines per server: inventory, install/update, scheduled updates
+docs/host-workloads.md             other programs on a server: ports, stop, not at boot, restore, protected list
 docs/model-bootstrap.md             automatic restart of models after reboot/crash, engine restart after update
 docs/model-publishing.md             Publishing: registered names, rename in place, durable routing intent and activation
 docs/model-capacity.md               Installed → Capacity: context/parallelism on a running model, rollback, other servers

@@ -122,14 +122,38 @@ test('automatic update is set per engine with a time and a time zone', async ({ 
 
   const dialog = page.getByRole('dialog', { name: /Automatic update · llama.cpp/ })
   await expect(dialog.getByLabel('Update time')).toBeDisabled()
-  await dialog.getByLabel('Update automatically').check()
+  await dialog.getByLabel('Check automatically').check()
   await dialog.getByLabel('Update time').fill('04:15')
   await dialog.getByLabel('Time zone').fill('Europe/Rome')
   await dialog.getByRole('button', { name: 'Save' }).click()
 
   await expect(page.getByRole('row', { name: 'llama.cpp' })).toContainText('Daily at 04:15')
   await expect(page.getByRole('row', { name: 'llama.cpp' })).toContainText('Europe/Rome')
-  expect(calls.find(call => call.method === 'PUT')?.body).toEqual({ autoUpdate: true, updateAtLocal: '04:15', timeZone: 'Europe/Rome', restartModels: true })
+  expect(calls.find(call => call.method === 'PUT')?.body).toEqual({ autoUpdate: true, updateAtLocal: '04:15', timeZone: 'Europe/Rome', restartModels: true,
+    frequency: 'daily', intervalMinutes: 60, weekday: 0, checkOnly: false })
+})
+
+test('one rule covers every engine of the server, every few minutes and only telling', async ({ page }) => {
+  const state = initial()
+  const calls = await installEngines(page, state)
+  let rule: Record<string, unknown> | undefined
+  await page.route('**/api/admin/engines/nodes/*/policy', route => {
+    rule = route.request().postDataJSON()
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(rule) })
+  })
+  await page.goto('/admin/infrastructure?section=engines')
+  await page.getByRole('region', { name: 'Rule for every engine' }).getByRole('button', { name: 'Set rule…' }).click()
+
+  const dialog = page.getByRole('dialog', { name: /Automatic update · every engine/ })
+  await dialog.getByLabel('Check automatically').check()
+  await dialog.getByLabel('How often').selectOption('interval')
+  await dialog.getByLabel('Minutes between checks').fill('5')
+  await dialog.getByLabel('When a newer version exists').selectOption('tell')
+  await expect(dialog.getByLabel(/Restart the running models after an update/)).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+
+  await expect.poll(() => rule).toMatchObject({ autoUpdate: true, frequency: 'interval', intervalMinutes: 5, checkOnly: true })
+  expect(calls.some(call => call.method === 'PUT' && call.path.includes('/llama.cpp/'))).toBe(false)
 })
 
 test('an Agent too old for engines says so instead of showing an empty table', async ({ page }) => {
@@ -147,7 +171,7 @@ test('the restart option of an automatic update can be switched off', async ({ p
   await page.goto('/admin/infrastructure?section=engines')
   await page.getByRole('row', { name: 'llama.cpp' }).getByRole('button', { name: 'Auto-update…' }).click()
   const dialog = page.getByRole('dialog', { name: /Automatic update · llama.cpp/ })
-  await dialog.getByLabel('Update automatically').check()
+  await dialog.getByLabel('Check automatically').check()
   await expect(dialog.getByLabel(/Restart the running models after an update/)).toBeChecked()
   await dialog.getByLabel(/Restart the running models after an update/).uncheck()
   await dialog.getByRole('button', { name: 'Save' }).click()

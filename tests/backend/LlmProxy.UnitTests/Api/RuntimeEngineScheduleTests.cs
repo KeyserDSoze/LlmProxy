@@ -114,4 +114,50 @@ public sealed class RuntimeEngineScheduleTests
         Assert.False(RuntimeEngineSchedule.IsDue(policy, Utc(3, 29, 1, 29)));
         Assert.True(RuntimeEngineSchedule.IsDue(policy, Utc(3, 29, 1, 30)));
     }
+
+    [Fact]
+    public void A_short_interval_repeats_from_the_last_run()
+    {
+        var policy = Policy();
+        policy.Frequency = "interval";
+        policy.IntervalMinutes = 5;
+        Assert.True(RuntimeEngineSchedule.IsDue(policy, Utc(11, 14, 10, 0)));
+        policy.LastRunAtUtc = policy.LastAttemptAtUtc = Utc(11, 14, 10, 0);
+        Assert.False(RuntimeEngineSchedule.IsDue(policy, Utc(11, 14, 10, 4)));
+        Assert.True(RuntimeEngineSchedule.IsDue(policy, Utc(11, 14, 10, 5)));
+    }
+
+    [Fact]
+    public void A_weekly_schedule_runs_on_its_day_only()
+    {
+        // 14 November 2026 is a Saturday.
+        var policy = Policy();
+        policy.Frequency = "weekly";
+        policy.Weekday = (int)DayOfWeek.Saturday;
+        Assert.True(RuntimeEngineSchedule.IsDue(policy, Utc(11, 14, 2, 30)));
+        Assert.False(RuntimeEngineSchedule.IsDue(policy, Utc(11, 13, 2, 30)));
+        Assert.False(RuntimeEngineSchedule.IsDue(policy, Utc(11, 15, 2, 30)));
+        policy.LastRunAtUtc = Utc(11, 14, 2, 31);
+        Assert.False(RuntimeEngineSchedule.IsDue(policy, Utc(11, 14, 8, 0)));
+        Assert.True(RuntimeEngineSchedule.IsDue(policy, Utc(11, 21, 2, 30)));
+    }
+
+    [Theory]
+    [InlineData("daily", false, false, "up_to_date", false, "up_to_date")]
+    [InlineData("interval", false, false, "update_available", true, "")]
+    [InlineData("interval", true, false, "update_available", false, "update_available")]
+    [InlineData("interval", false, false, "unknown", false, "unknown")]
+    [InlineData("daily", false, false, "unknown", true, "")]
+    [InlineData("daily", false, true, null, true, "")]
+    [InlineData("interval", false, true, null, false, "not_checkable")]
+    [InlineData("weekly", true, true, null, false, "not_checkable")]
+    public void A_run_updates_only_what_it_should(string frequency, bool checkOnly, bool built, string? check, bool update, string result)
+    {
+        var rule = Policy();
+        rule.Frequency = frequency;
+        rule.CheckOnly = checkOnly;
+        var decision = RuntimeEngineSchedule.Decide(rule, built, installed: true, check);
+        Assert.Equal((update, result), (decision.Update, decision.Result));
+        Assert.Equal((false, "skipped"), (RuntimeEngineSchedule.Decide(rule, built, installed: false, check).Update, "skipped"));
+    }
 }

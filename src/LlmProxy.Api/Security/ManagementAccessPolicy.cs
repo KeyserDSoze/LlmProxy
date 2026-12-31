@@ -60,6 +60,10 @@ public static partial class ManagementAccessPolicy
             "Updates the production gateway and restarts it. No database backup is taken first.",
         "/api/admin/updates/policy" =>
             "Lets the production gateway update itself on a schedule, without a database backup.",
+        "/api/admin/host-workloads/nodes/{id}/stop" =>
+            "Stops a program LlmProxy did not start on a server, and can keep it from starting at boot.",
+        "/api/admin/engines/nodes/{id}/policy" or "/api/admin/engines/nodes/{id}/{engineid}/policy" when !IsRead(method) =>
+            "Lets a server update its engines on a schedule, which can restart running models.",
         _ when method == "DELETE" => "Deletes or removes something on the production gateway.",
         _ => "Changes the production gateway."
     };

@@ -262,6 +262,16 @@ export const fleet = {
   }]
 }
 
+export const hostWorkloads = {
+  supported: true, message: null,
+  workloads: [
+    { key: 'service:ollama.service', kind: 'service', name: 'ollama.service', programs: 'ollama', user: 'ollama', memoryGiB: 30.4, startsAtBoot: true,
+      ports: [{ address: '0.0.0.0', port: 11434, network: true }], protected: null },
+    { key: 'service:ssh.service', kind: 'service', name: 'ssh.service', programs: 'sshd', user: 'root', memoryGiB: 0, startsAtBoot: true,
+      ports: [{ address: '0.0.0.0', port: 22, network: true }], protected: 'Needed to reach the server over the network.' }],
+  stopped: [{ key: 'service:llama-old.service', kind: 'service', name: 'llama-old.service', user: 'root', disabledAtBoot: true, stoppedAtUtc: '2026-11-10T08:00:00Z' }]
+}
+
 export async function installMockAdmin(page: Page) {
   await page.route('**/api/**', async route => {
     const request = route.request()
@@ -329,6 +339,7 @@ export async function installMockAdmin(page: Page) {
       case '/api/me/usage': return json(route, { windowDays: 30, sinceUtc: '2026-10-13T00:00:00Z', windowGranularity: 'utc_day', historicalRollupsUsed: false, requestCount: 1240, errorCount: 3, inputTokens: 620000, outputTokens: 150000, totalTokens: 770000, rateLimitedRequests: 0, credentials: [{ apiCredentialId: 'my-1', name: 'VS Code Copilot', keyPrefix: 'lp_usr_3e1f', requestCount: 1240, errorCount: 3, inputTokens: 620000, outputTokens: 150000, totalTokens: 770000, rateLimitedRequests: 0 }] })
     }
 
+    if (/^\/api\/admin\/host-workloads\/nodes\/[^/]+$/.test(path) && route.request().method() === 'GET') return json(route, hostWorkloads)
     if (/^\/api\/admin\/engines\/nodes\/[^/]+$/.test(path) && route.request().method() === 'GET') return json(route, enginesOverview)
     if (/^\/api\/admin\/engines\/nodes\/[^/]+\/jobs$/.test(path) && route.request().method() === 'GET') return json(route, enginesOverview.jobs)
 

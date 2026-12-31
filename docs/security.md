@@ -49,6 +49,10 @@ Plaintext API keys must never be written to audit events, request metrics, conte
 
 Separate `lpm_` keys, stored only as HMAC hashes in their own table, with mandatory expiry (at most 365 days), `read` or `manage` access, and creation only by a signed-in administrator. They authenticate only `/api/admin` and `/mcp`. They can never read prompts or answers, obtain stored secrets or server recovery tokens, move a stored credential to another address, or manage keys themselves; changes need `X-LlmProxy-Confirm: yes` and are audited. Full contract in `docs/admin-api-mcp.md`.
 
+## Stopping other programs on a server
+
+An administrator (or a `manage` key, with confirmation) can stop programs LlmProxy did not start, through the Agent, which runs as root. It acts only on entries it has just listed, never on the protected ones (LlmProxy, Docker, remote access, networking, the system), runs `systemctl`/`docker` without a shell, reads no command lines, and every change is audited. See `docs/host-workloads.md`.
+
 ## Upstream inference credentials
 
 A protected llama.cpp/vLLM node may have its own bearer credential. This credential is **not** a client LlmProxy API key and the incoming client `Authorization` header is never forwarded upstream.

@@ -1,6 +1,6 @@
-import type { CreatedManagementKey, ManagementKey, FleetOverview, ModelCapabilityProfile, HuggingFaceDiscoveryResponse, PopularModels, HuggingFaceAccessStatus, HuggingFaceInspectionResponse, ModelRevisionStatus, NodeResourceSnapshot, GgufVariant, CorsSettings } from './types'
+import type { CreatedManagementKey, ManagementKey, FleetOverview, HostWorkloadList, ModelCapabilityProfile, HuggingFaceDiscoveryResponse, PopularModels, HuggingFaceAccessStatus, HuggingFaceInspectionResponse, ModelRevisionStatus, NodeResourceSnapshot, GgufVariant, CorsSettings } from './types'
 import { readChatTestStream, type ChatTestProgress } from './chatTestStream'
-import type { EngineJob, EnginePolicy, EngineUpdateCheck, EnginesOverview, SuggestedModelProperties, ModelProperties, AdminOperation, CapacityRequest, ModelVerification, ModelRouteDiagnosis, ModelStartJob, ModelInstallJob, AgentDownloads, ManagedBenchmarkJob, AgentPairingInvitation, AgentRecoverySecret, PairedNodeStatus, ModelManagementOverview, ProductUpdateOverview, ProductUpdatePolicy, UpdateJobStatus } from './types'
+import type { EngineJob, EnginePolicy, EngineSchedule, EngineUpdateCheck, EnginesOverview, SuggestedModelProperties, ModelProperties, AdminOperation, CapacityRequest, ModelVerification, ModelRouteDiagnosis, ModelStartJob, ModelInstallJob, AgentDownloads, ManagedBenchmarkJob, AgentPairingInvitation, AgentRecoverySecret, PairedNodeStatus, ModelManagementOverview, ProductUpdateOverview, ProductUpdatePolicy, UpdateJobStatus } from './types'
 import type { AdminSession, AdminTestResult, ApiCredential, AuditEvent, CapacityProfileInput, CapacitySnapshot, ContentLogCleanupResult, ContentLogDetail, ContentLogPage, ContentLogSettings, ContentLogSummary, CreatedApiCredential, Deployment, DeploymentPerformanceSnapshot, GovernanceCredential, IdentityUserSummary, MetricsSummary, Model, Node, NodeConnectionTest, NodeHardwareMetricsSnapshot, NodeMaintenanceResponse, NodeMaintenanceStatus, NodeRuntimeMetricsSnapshot, Overview, PlatformUser, PlatformUserAccessSettings, RateLimitPolicy, RequestMetric, RevealedApiCredential, RoutingSettings, RoutingTuningSettings, SystemOneStatus, UsageGroup, UsageGroupRateLimitPolicy, UsageReport, UserRateLimitPolicy, UserUsageSummary } from './types'
 
 /** Never render an upstream HTML error page in an admin alert. */
@@ -148,6 +148,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   adminSession: () => request<AdminSession>('/api/admin/session'),
   fleetOverview: () => request<FleetOverview>('/api/admin/fleet/overview'),
+  hostWorkloads: (nodeId: string) => request<HostWorkloadList>(`/api/admin/host-workloads/nodes/${nodeId}`),
+  stopHostWorkload: (nodeId: string, key: string, disableAtBoot: boolean) =>
+    request<{ message: string }>(`/api/admin/host-workloads/nodes/${nodeId}/stop`, { method: 'POST', body: JSON.stringify({ key, disableAtBoot }) }),
+  restoreHostWorkload: (nodeId: string, key: string) =>
+    request<{ message: string }>(`/api/admin/host-workloads/nodes/${nodeId}/restore`, { method: 'POST', body: JSON.stringify({ key }) }),
   managementKeys: () => request<ManagementKey[]>('/api/admin/management-keys'),
   createManagementKey: (body: { name: string; access: 'read' | 'manage'; expiresInDays: number }) =>
     request<CreatedManagementKey>('/api/admin/management-keys', { method: 'POST', body: JSON.stringify(body) }),
@@ -379,8 +384,10 @@ export const api = {
   cancelEngineJob: (nodeId: string, jobId: string) => request<void>(`/api/admin/engines/nodes/${nodeId}/jobs/${jobId}`, { method: 'DELETE' }),
   removeEngine: (nodeId: string, engineId: string) =>
     request<{ message: string }>(`/api/admin/engines/nodes/${nodeId}/${encodeURIComponent(engineId)}`, { method: 'DELETE' }),
-  saveEnginePolicy: (nodeId: string, engineId: string, policy: { autoUpdate: boolean; updateAtLocal: string; timeZone: string; restartModels: boolean }) =>
+  saveEnginePolicy: (nodeId: string, engineId: string, policy: EngineSchedule) =>
     request<EnginePolicy>(`/api/admin/engines/nodes/${nodeId}/${encodeURIComponent(engineId)}/policy`, { method: 'PUT', body: JSON.stringify(policy) }),
+  saveServerEnginePolicy: (nodeId: string, policy: EngineSchedule) =>
+    request<EnginePolicy>(`/api/admin/engines/nodes/${nodeId}/policy`, { method: 'PUT', body: JSON.stringify(policy) }),
   modelStartJobs: (nodeId: string) => request<ModelStartJob[]>(`/api/admin/model-management/nodes/${nodeId}/start-jobs`),
   queueManagedStartJob: (deploymentId: string) => request<ModelStartJob>(
     `/api/admin/model-management/deployments/${deploymentId}/start-jobs`, { method: 'POST' }),
