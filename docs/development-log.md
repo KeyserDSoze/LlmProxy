@@ -1,3 +1,8 @@
+## 2026-12-31 — v0.2.96 image push failed in the registry
+
+- CI for `bdfc027` passed and tag `v0.2.96` was created, but *Publish immutable release* failed while pushing the image to GHCR (`unknown: blob unknown to registry`), so `v0.2.96` has no release and must not be deployed.
+- This commit publishes the same product under the next version; `v0.2.96` is not reused.
+
 ## 2026-12-31 — Other programs on a server, engine schedules (source; CI pending)
 
 - Request (owner): update the engines per server on a chosen schedule, from minutes to weekly; stop the other processes and keep them from starting at boot, to clean the machine and sort out the network side.
