@@ -546,3 +546,6 @@ tbody tr:hover td{background:var(--row-hover)}
 .runningAdvice a,.runningInactive a{white-space:nowrap;color:var(--link)}
 .runningInactive{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none;font-size:13px}
 .runningInactive li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.managementFacts{margin:0;padding:12px 20px;font-size:13px;color:var(--text-muted)}
+.managementSecret{margin:14px 20px}
+.managementConfig{white-space:pre-wrap}

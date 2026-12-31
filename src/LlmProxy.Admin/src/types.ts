@@ -911,6 +911,12 @@ export type ModelRevisionStatus = {
   }
 }
 
+export type ManagementKey = {
+  id: string; name: string; keyPrefix: string; access: 'read' | 'manage'; status: 'active' | 'expired' | 'revoked'
+  createdAtUtc: string; createdBy: string; expiresAtUtc: string; revokedAtUtc?: string | null; lastUsedAtUtc?: string | null
+}
+export type CreatedManagementKey = { id: string; name: string; access: 'read' | 'manage'; expiresAtUtc: string; secret: string }
+
 export type FleetSegment = { kind: 'model' | 'other' | 'system' | 'reserve' | 'free'; label?: string | null; gib: number }
 export type FleetPool = { kind: 'unified' | 'system' | 'gpu'; totalGiB: number; freeGiB: number; segments: FleetSegment[] }
 export type FleetModel = {

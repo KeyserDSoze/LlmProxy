@@ -1,3 +1,13 @@
+## 2026-12-31 — What's running, administration keys and MCP server (source; CI pending)
+
+- Request (owner): understand per server what runs and what holds memory and how to optimize; then drive the whole platform from an agent with keys, API and MCP.
+- Trigger: `qwen3-tts-voice-design` showed *insufficient* with 34 GiB free of 121.6 (needs 24 after a 12.2 GiB reserve; the thresholds are unmeasured estimates, not changed).
+- What's running: `GET /api/admin/fleet/overview`; the Agent now maps host and GPU processes to containers through `/proc/<pid>/cgroup` (name, unit, RssAnon+RssShmem; never command lines).
+- Keys: own table, `ManagementKeyMiddleware` + `ManagementAccessPolicy` in front of the existing routes, so no second API. Every non-GET needs confirmation by default, so new routes are covered; forbidden routes are pinned by a test. Address changes that would move a stored credential are refused to keys.
+- MCP: hand-written stateless Streamable HTTP server (no new dependency); tools call the gateway over loopback with the caller's key.
+- Validation: backend 930, Vitest 143, Playwright 121 (one Hugging Face inspect test flaky once), visual 62; throwaway gateway + PostgreSQL in Production mode with Entra enabled; official Python MCP client; OpenCode 2.7.0 connects.
+- Not verified: production, Spark memory attribution, public tunnel, real Entra creation of a key.
+
 ## 2026-12-31 — Custom speech, image and transcription models; Qwen3-TTS; most downloaded per kind (CI green, v0.2.91)
 
 - Request (owner, plus the Game.Maskyr session on his behalf): install from Hugging Face beyond text, show the top 10 by downloads per kind, and batch Italian/English TTS with `Qwen3-TTS-12Hz-1.7B-VoiceDesign` (and Base).

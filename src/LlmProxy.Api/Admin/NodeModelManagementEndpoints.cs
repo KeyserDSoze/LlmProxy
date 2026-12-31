@@ -1,3 +1,4 @@
+using LlmProxy.Api.Security;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
@@ -364,6 +365,10 @@ public static class NodeModelManagementEndpoints
         {
             var node = await dbContext.Nodes.FindAsync([id], cancellationToken);
             if (node is null) return Results.NotFound();
+            if (ManagementKeyMiddleware.IsKeyRequest(httpContext) && node.ManagementBearerTokenCiphertext is not null &&
+                !request.ClearBearerToken && string.IsNullOrWhiteSpace(request.BearerToken) &&
+                !ManagementKeyMiddleware.SameAddress(node.ManagementBaseAddress, request.ManagementBaseAddress))
+                return ManagementKeyMiddleware.AddressChangeRefused();
 
             try
             {

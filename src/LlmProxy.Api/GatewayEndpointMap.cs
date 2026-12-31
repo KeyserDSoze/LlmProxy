@@ -1,6 +1,7 @@
 using LlmProxy.Api.Jobs;
 using LlmProxy.Api.Admin;
 using LlmProxy.Api.Identity;
+using LlmProxy.Api.Mcp;
 using LlmProxy.Api.Multimodal;
 using LlmProxy.Api.OpenAi;
 using LlmProxy.Api.Product;
@@ -57,6 +58,8 @@ internal static class GatewayEndpointMap
         endpoints.MapProductReleaseAdminEndpoints(entraEnabled);
         endpoints.MapProductUpdateAdminEndpoints(entraEnabled);
         endpoints.MapAdminOperationEndpoints(entraEnabled);
+        endpoints.MapManagementKeyAdminEndpoints(entraEnabled);
+        endpoints.MapMcpEndpoints();
         return endpoints;
     }
 }

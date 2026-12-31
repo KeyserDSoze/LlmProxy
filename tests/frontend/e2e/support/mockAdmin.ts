@@ -287,6 +287,7 @@ export async function installMockAdmin(page: Page) {
       })
       case '/api/admin/nodes': return json(route, nodes)
       case '/api/admin/fleet/overview': return json(route, fleet)
+      case '/api/admin/management-keys': return json(route, [{ id: 'mkey-1', name: 'Maskyr agent', keyPrefix: 'lpm_3f9a21bc', access: 'manage', status: 'active', createdAtUtc: '2026-11-10T09:00:00Z', createdBy: 'alessandro@example.com', expiresAtUtc: '2026-12-10T09:00:00Z', revokedAtUtc: null, lastUsedAtUtc: '2026-11-12T09:30:00Z' }])
       case '/api/admin/models': return json(route, models)
       case '/api/admin/deployments': return json(route, deployments)
       case '/api/admin/api-credentials': return json(route, credentials)

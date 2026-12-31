@@ -143,6 +143,8 @@ Credentials persist the HMAC authentication hash plus safe metadata. Newly creat
 
 Inference-node provider credentials are a separate trust boundary from client API keys. A node bearer is write-only and persisted/replicated only as AES-GCM ciphertext; `LLMPROXY_UPSTREAM_CREDENTIAL_KEY` is the external recovery key shared by gateway replicas. The client Authorization header must never be forwarded to an inference provider.
 
+Management keys (`docs/admin-api-mcp.md`) are a separate trust boundary: `lpm_` hashes in `management_keys`, `/api/admin` and `/mcp` only. A new admin route that returns a stored secret or payload, or sends a stored credential to a caller-chosen address, must be refused to them in `ManagementAccessPolicy` (or its endpoint); `ManagementAccessPolicyTests` pins the list.
+
 Credential request-rate and output-token governance use persisted `RateLimitPolicy`; aggregate Entra-user request quotas use `UserRateLimitPolicy`. Both request scopes publish through the RatePolicy runtime-state channel and must remain DB-free on the ordinary inference path. Redis-enabled distributed token/capacity admission fails closed where the existing contract requires it.
 
 Do not add input/total-token admission without explicit tokenizer/estimation semantics. Do not add monetary budgets without stable pricing/accounting semantics.
@@ -294,6 +296,7 @@ docs/environment-acceptance.md      target-host/DGX/gateway acceptance contract
 docs/deployment.md                  deployment contract/automation summary
 docs/versioning.md                  SemVer/release/build/supply-chain rules
 docs/operations.md                  health, acceptance, maintenance and release operations
+docs/admin-api-mcp.md               management keys, administration API and MCP server
 docs/runtime-engines.md            serving engines per server: inventory, install/update, scheduled updates
 docs/model-bootstrap.md             automatic restart of models after reboot/crash, engine restart after update
 docs/model-publishing.md             Publishing: registered names, rename in place, durable routing intent and activation

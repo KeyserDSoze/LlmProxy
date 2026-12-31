@@ -1,3 +1,4 @@
+using LlmProxy.Api.Security;
 using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json;
@@ -138,6 +139,10 @@ public static class AdminEndpoints
         {
             var node = await dbContext.Nodes.FindAsync([id], cancellationToken);
             if (node is null) return Results.NotFound();
+            if (ManagementKeyMiddleware.IsKeyRequest(httpContext) && !ManagementKeyMiddleware.SameAddress(node.BaseAddress, request.BaseAddress) &&
+                (node.UpstreamBearerTokenCiphertext is not null ||
+                 await dbContext.Deployments.AnyAsync(x => x.NodeId == id && x.UpstreamBearerTokenCiphertext != null, cancellationToken)))
+                return ManagementKeyMiddleware.AddressChangeRefused();
             var before = new { node.Name, node.BaseAddress, node.Weight, node.MaxConcurrency };
             node.Update(request.Name, request.BaseAddress, request.Weight, request.MaxConcurrency);
             AddAudit(dbContext, httpContext, "node.update", "node", node.Id.ToString(), new
@@ -423,6 +428,14 @@ public static class AdminEndpoints
                     x.NodeId == request.NodeId && x.ModelId == request.ModelId && x.ManagedInstallationId == null,
                     cancellationToken))
                 return Results.Conflict(new { error = "manual_deployment_already_exists" });
+
+            if (ManagementKeyMiddleware.IsKeyRequest(httpContext) && !string.IsNullOrWhiteSpace(request.RuntimeBaseAddress) &&
+                await dbContext.Nodes.AnyAsync(x => x.Id == request.NodeId && x.UpstreamBearerTokenCiphertext != null, cancellationToken))
+            {
+                var nodeAddress = await dbContext.Nodes.Where(x => x.Id == request.NodeId).Select(x => x.BaseAddress).SingleAsync(cancellationToken);
+                if (!ManagementKeyMiddleware.SameHost(nodeAddress, request.RuntimeBaseAddress))
+                    return ManagementKeyMiddleware.AddressChangeRefused();
+            }
 
             var deployment = new ModelDeployment(request.NodeId, request.ModelId, request.Weight, request.MaxConcurrency);
             if (!string.IsNullOrWhiteSpace(request.RuntimeBaseAddress))

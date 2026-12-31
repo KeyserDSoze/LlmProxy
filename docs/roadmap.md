@@ -57,6 +57,9 @@
 - [x] One workspace per model kind (text, images, TTS, STT, streaming voice, embeddings, System One), compact paginated Jobs table, `POST /v1/embeddings`, `GET /v1/realtime` relay.
 - [x] Custom Hugging Face installs for speech (Qwen3-TTS), images (SD/SDXL) and transcription (CTranslate2 Whisper), and a top 10 by downloads per kind (`docs/model-kinds.md`).
 - [ ] On the Spark: build `qwen-tts`, run VoiceDesign and Base for real, measure memory and time per sentence for batch generation; build and generate with a custom SDXL.
+- [x] Per-server "What's running" view with memory split and optimization hints; administration keys and MCP server (`docs/admin-api-mcp.md`).
+- [ ] Check the memory split on the Spark, and an update and a model install driven through the API.
+- [ ] Take a database backup as part of a gateway update started from Admin or the API.
 - [ ] Let the Agent relay carry request bodies above 4 MiB (transcription uploads to an Agent-hosted model are capped there, below the documented 25 MiB).
 - [ ] Validate a realtime runtime (speech-to-speech) on the target hardware and carry WebSocket through the Agent relay.
 - [ ] Measure embedding throughput and recommended slots per curated model on the Spark; add a *Try it* panel per kind (embedding vector length, TTS player, STT upload).

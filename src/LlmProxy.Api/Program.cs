@@ -178,6 +178,9 @@ builder.Services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.Ke
         services.GetRequiredService<IServiceScopeFactory>(), services.GetRequiredService<SensitiveDataProtector>(),
         services.GetRequiredService<ILogger<DatabaseDataProtectionRepository>>()));
 builder.Services.AddSingleton<AdminOperationService>();
+builder.Services.AddSingleton<LlmProxy.Api.Mcp.McpLoopback>();
+builder.Services.AddHttpClient(LlmProxy.Api.Mcp.McpLoopback.ClientName, client => client.Timeout = TimeSpan.FromMinutes(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false });
 builder.Services.AddHttpClient("update-agent", client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient("system-one", client => client.Timeout = TimeSpan.FromSeconds(systemOneTimeoutSeconds)).AddHttpMessageHandler<AgentRelayHttpHandler>();
 builder.Services.AddHttpClient("multimodal", client => client.Timeout = Timeout.InfiniteTimeSpan).AddHttpMessageHandler<AgentRelayHttpHandler>();
@@ -291,6 +294,7 @@ if (entraEnabled)
 }
 
 app.UseRateLimiter();
+app.UseMiddleware<ManagementKeyMiddleware>();
 app.UseAuthorization();
 app.UseMiddleware<InferenceApiKeyMiddleware>();
 app.UseMiddleware<RequestBodyLimitMiddleware>();

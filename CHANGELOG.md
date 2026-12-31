@@ -1,3 +1,10 @@
+## Unreleased — Administration keys, API access and MCP server
+
+- **Administration keys** (`lpm_…`, Admin → API credentials): read-only or manage, 1–365 days, shown once, revocable. They work on the whole `/api/admin` API; inference keys never get this permission.
+- **MCP server** on `/mcp` with the same operations (`whoami`, `fleet_overview`, `list_operations`, `admin_read`, `admin_write`).
+- Changes need an explicit confirmation and are audited. No key can read prompts or answers, obtain stored secrets, redirect a stored credential or create other keys.
+- Database migration `AddManagementKeys` (new table only). Details in `docs/admin-api-mcp.md`.
+
 ## Unreleased — What is running on every server
 
 - New Admin page **What's running** (under Infrastructure): per server, how the memory is split between models, processes LlmProxy did not start, the system, the reserve and what is free; the running models with what reserves their memory (context, parallel requests, GPU share) and their requests in the last 7 days; and suggestions (idle or unpublished models still holding memory, large contexts, vLLM reservations, outside processes) with a link to the action. `GET /api/admin/fleet/overview`.

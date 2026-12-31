@@ -28,7 +28,9 @@ public sealed class EndpointAuthorizationContractTests
         "/downloads/agent/{version}/{fileName}",
         "/downloads/agent/connect-node.sh",
         "/downloads/agent/connect-node.sh.sha256",
-        "/downloads/agent/version"
+        "/downloads/agent/version",
+        // Management keys only, checked by ManagementKeyMiddleware; a browser cookie is never accepted.
+        "/mcp"
     };
 
     /// <summary>
@@ -72,6 +74,11 @@ public sealed class EndpointAuthorizationContractTests
                 endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null))
             .ToList();
     }
+
+    internal static IReadOnlyList<(string Method, string Pattern)> AdminRoutes() => Routes()
+        .Where(route => route.Pattern.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase))
+        .SelectMany(route => route.Methods.Select(method => (method, route.Pattern)))
+        .ToList();
 
     [Fact]
     public void Routes_are_discovered()

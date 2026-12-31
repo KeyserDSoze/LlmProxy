@@ -421,6 +421,23 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
             b.ToTable("data_protection_keys");
         });
 
+        modelBuilder.Entity("LlmProxy.Infrastructure.Persistence.ManagementKeyRecord", b =>
+        {
+            b.Property<Guid>("Id").HasColumnType("uuid");
+            b.Property<string>("Access").IsRequired().HasMaxLength(8).HasColumnType("character varying(8)");
+            b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<string>("CreatedBy").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            b.Property<DateTimeOffset>("ExpiresAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<string>("KeyHash").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            b.Property<string>("KeyPrefix").IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+            b.Property<DateTimeOffset?>("LastUsedAtUtc").HasColumnType("timestamp with time zone");
+            b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
+            b.Property<DateTimeOffset?>("RevokedAtUtc").HasColumnType("timestamp with time zone");
+            b.HasKey("Id");
+            b.HasIndex("KeyHash").IsUnique();
+            b.ToTable("management_keys");
+        });
+
         modelBuilder.Entity("LlmProxy.Infrastructure.Persistence.ManagedInstallDeclarationRecord", b =>
         {
             b.Property<Guid>("JobId").HasColumnType("uuid");

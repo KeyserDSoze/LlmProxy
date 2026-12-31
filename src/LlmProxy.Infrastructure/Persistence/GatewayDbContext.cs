@@ -34,6 +34,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
     public DbSet<DataProtectionKeyRecord> DataProtectionKeys => Set<DataProtectionKeyRecord>();
     public DbSet<RuntimeEnginePolicyRecord> RuntimeEnginePolicies => Set<RuntimeEnginePolicyRecord>();
     public DbSet<AsyncJobRecord> AsyncJobs => Set<AsyncJobRecord>();
+    public DbSet<ManagementKeyRecord> ManagementKeys => Set<ManagementKeyRecord>();
     public DbSet<ProductUpdatePolicyRecord> ProductUpdatePolicies => Set<ProductUpdatePolicyRecord>();
     public DbSet<SystemOneDefaultRecord> SystemOneDefaults => Set<SystemOneDefaultRecord>();
     public DbSet<DailyUsageRollupRecord> DailyUsageRollups => Set<DailyUsageRollupRecord>();
@@ -287,6 +288,19 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             entity.Property(x => x.RestartModels).HasDefaultValue(true);
             entity.Property(x => x.LastResult).HasMaxLength(20);
             entity.Property(x => x.LastMessage).HasMaxLength(600);
+        });
+
+        modelBuilder.Entity<ManagementKeyRecord>(entity =>
+        {
+            entity.ToTable("management_keys");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.KeyPrefix).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.KeyHash).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.Access).HasMaxLength(8).IsRequired();
+            entity.Property(x => x.CreatedBy).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => x.KeyHash).IsUnique();
         });
 
         modelBuilder.Entity<AsyncJobRecord>(entity =>

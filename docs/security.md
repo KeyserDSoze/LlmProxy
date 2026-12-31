@@ -45,6 +45,10 @@ For newly created or rotated client credentials, LlmProxy also stores an applica
 
 Plaintext API keys must never be written to audit events, request metrics, content logs, runtime-state payloads or ordinary application logs.
 
+## Management keys (API and MCP)
+
+Separate `lpm_` keys, stored only as HMAC hashes in their own table, with mandatory expiry (at most 365 days), `read` or `manage` access, and creation only by a signed-in administrator. They authenticate only `/api/admin` and `/mcp`. They can never read prompts or answers, obtain stored secrets or server recovery tokens, move a stored credential to another address, or manage keys themselves; changes need `X-LlmProxy-Confirm: yes` and are audited. Full contract in `docs/admin-api-mcp.md`.
+
 ## Upstream inference credentials
 
 A protected llama.cpp/vLLM node may have its own bearer credential. This credential is **not** a client LlmProxy API key and the incoming client `Authorization` header is never forwarded upstream.
