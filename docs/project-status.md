@@ -1,6 +1,6 @@
-## 2026-12-31 — Custom speech/image/transcription models and Qwen3-TTS (source; CI pending)
+## 2026-12-31 — Custom speech/image/transcription models and Qwen3-TTS (CI green, v0.2.91)
 
-Custom Hugging Face installs for Text to speech (new `qwen-tts` engine), Images (SD/SDXL) and Speech to text (CTranslate2 Whisper), four curated Qwen3-TTS profiles, voice design and cloning on `POST /v1/audio/speech`, and a top 10 by downloads per kind in Admin. See `docs/model-kinds.md` and `docs/managed-text-to-speech.md`. **Not validated on a GPU.** Exact resume point: green CI and release; deploy the gateway when the owner asks; update the Spark Agent from Admin → Infrastructure (owner's Entra session); install `qwen3-tts-voice-design` / `qwen3-tts-base`; run a real Italian sentence and measure memory and time.
+Custom Hugging Face installs for Text to speech (new `qwen-tts` engine), Images (SD/SDXL) and Speech to text (CTranslate2 Whisper), four curated Qwen3-TTS profiles, voice design and cloning on `POST /v1/audio/speech`, and a top 10 by downloads per kind in Admin. See `docs/model-kinds.md` and `docs/managed-text-to-speech.md`. **Not validated on a GPU.** Released as v0.2.91 (CI run 52961671473, commit `a374a9e`, which also patches `Microsoft.Identity.Web` and `Microsoft.Bcl.Cryptography`; real Entra sign-in not yet checked on it). Production was on 0.2.90. Exact resume point: deploy the gateway when the owner asks, with a database backup first; update the Spark Agent from Admin → Infrastructure (owner's Entra session); install `qwen3-tts-voice-design` / `qwen3-tts-base`; run a real Italian sentence and measure memory and time.
 
 ## 2026-11-30 — Production on 0.2.89: keep-alive and background jobs
 

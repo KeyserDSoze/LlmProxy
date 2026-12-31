@@ -1,4 +1,4 @@
-## 2026-12-31 — Custom speech, image and transcription models; Qwen3-TTS; most downloaded per kind (source; CI pending)
+## 2026-12-31 — Custom speech, image and transcription models; Qwen3-TTS; most downloaded per kind (CI green, v0.2.91)
 
 - Request (owner, plus the Game.Maskyr session on his behalf): install from Hugging Face beyond text, show the top 10 by downloads per kind, and batch Italian/English TTS with `Qwen3-TTS-12Hz-1.7B-VoiceDesign` (and Base).
 - Runtimes: new `qwen-tts` adapter (official `qwen-tts==0.1.1`, torch 2.10, amd64 CUDA 12.8 and ARM64 CUDA 13 Dockerfiles); `diffusers` generalized to any SD/SDXL safetensors repository; `faster-whisper` to any CTranslate2 Whisper. Each adapter's `contract.py` decides what is downloaded and refuses the rest before the large download. No repository code, no pickles; `ref_audio` is base64 only (the library would otherwise open URLs and file paths).
@@ -7,6 +7,7 @@
 - Also fixed: `install-node-agent.sh` did not copy `acestep-runtime`. CI now checks that every adapter folder is installed.
 - Restored `docs/project-status.md` and this log: commits `439a7b3` and `8269984` had emptied/truncated them.
 - Local validation: backend 912, Vitest 143, Playwright 117, visual 60, Python contract tests; on CPU the real adapters ran with tiny Qwen3-TTS CustomVoice/VoiceDesign/Base, tiny SD and SDXL and `faster-whisper-tiny.en`, downloaded with the Agent's own script; `qwen-tts` dependencies resolve for Linux ARM64. The ranking was checked against the live Hub.
+- CI: the first run (52960430150, `e34bdf1`) failed at restore on two advisories published since the previous run (GHSA-699m-v2jh-245p, GHSA-jhxf-6qff-p2jg). Patched versions in `a374a9e`; run 52961671473 green including full stack and PostgreSQL integration; release v0.2.91.
 - Not done: any build or generation on the Spark GPU; the Spark Agent still needs its update from Admin. Agent relay bodies are capped at 4 MiB (pre-existing: larger transcription uploads to the Spark fail).
 
 ## 2026-11-30 — Long requests: keep-alive and background jobs
