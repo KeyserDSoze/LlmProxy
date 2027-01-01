@@ -1,0 +1,56 @@
+name: ARM64 runtime images
+
+# The GPU adapters are built on the server that runs them, so a broken recipe would otherwise
+# show up only there. Building needs no GPU; loading a model does and is not checked here.
+on:
+  push:
+    branches: [main]
+    paths: ['distribution/*-runtime/**', '.github/workflows/arm64-runtimes.yml']
+  pull_request:
+    paths: ['distribution/*-runtime/**', '.github/workflows/arm64-runtimes.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: arm64-runtimes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.runtime }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [acestep, airllm, diffusers, qwen-tts]
+    env:
+      RUNTIME: ${{ matrix.runtime }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Build the image as the Agent does
+        shell: bash
+        run: |
+          if ! docker build --pull --progress=plain -f "distribution/$RUNTIME-runtime/Dockerfile.arm64" \
+              -t probe "distribution/$RUNTIME-runtime" 2>&1 | tee build.log; then
+            df -h /
+            # Annotations can be read without signing in, unlike the job log.
+            echo "::error title=$RUNTIME build::$(tail -n 60 build.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
+
+      - name: Import the adapter
+        shell: bash
+        run: |
+          python=python
+          [[ "$RUNTIME" == acestep ]] && python=/opt/acestep/.venv/bin/python
+          if ! docker run --rm --entrypoint "$python" probe -c "import sys; sys.path.insert(0, '/app'); import server" 2>&1 | tee import.log; then
+            echo "::error title=$RUNTIME import::$(tail -n 40 import.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
