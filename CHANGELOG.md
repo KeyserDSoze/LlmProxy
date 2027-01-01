@@ -1,3 +1,7 @@
+## Unreleased — A failed download or build shows why
+
+- A failed model installation or engine update showed the start of Docker's output and cut off the error itself. It now shows the end. Needs the updated Agent.
+
 ## Unreleased — Agent and gateway updates no longer fail with an unexplained error
 
 - **Update agent** and **Release notes** answered HTTP 500 once GitHub's hourly limit for the server's address was used up. The release list is now read once for everyone, at most every 5 minutes, and an earlier copy is used while GitHub refuses; with none, the message says when to try again.

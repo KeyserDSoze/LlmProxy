@@ -121,7 +121,7 @@ public sealed class ModelInstallJobManager
         catch (Exception ex)
         {
             Update(id, j => j with { Status = "failed", Stage = "failed",
-                Error = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message,
+                Error = ex.Message.Length > 3000 ? ex.Message[..3000] : ex.Message,
                 Detail = "Installation failed", CompletedAtUtc = DateTimeOffset.UtcNow });
         }
         finally

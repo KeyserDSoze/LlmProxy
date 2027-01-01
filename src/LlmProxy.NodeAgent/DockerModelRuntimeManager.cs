@@ -845,6 +845,6 @@ for index, entry in enumerate(files):
             ModelFamilyProfile.Describe(record.ProviderModelName, record.Runtime, record.ExtraArguments, options.ApplyModelFamilyProfiles),
             ManagedModelBootstrap.IsWanted(record));
 
-    private static string Trim(string value) => value.Length <= 1200 ? value.Trim() : value[..1200].Trim();
+    private static string Trim(string value) => ProcessRunner.KeepEnd(value);
 
 }

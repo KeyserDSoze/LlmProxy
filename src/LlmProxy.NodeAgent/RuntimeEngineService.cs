@@ -133,5 +133,5 @@ public sealed class RuntimeEngineService(NodeAgentOptions options, ProcessRunner
         if (!result.Success) throw new InvalidOperationException($"Docker failed ({result.ExitCode}): {Trim(result.StandardError)}");
     }
 
-    private static string Trim(string text) { var value = text.Trim(); return value.Length > 600 ? value[..600] : value; }
+    private static string Trim(string text) => ProcessRunner.KeepEnd(text);
 }

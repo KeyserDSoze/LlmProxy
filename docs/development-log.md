@@ -1,3 +1,10 @@
+## 2027-01-01 — ACE-Step build fails on the Spark, error hidden (source; CI pending)
+
+- Report (owner): installing `ACE-Step/Ace-Step1.5` ends with *Docker download failed (1)* and apt lines only.
+- The Agent cut Docker's output twice from the wrong end (1200 characters of the 8192-character tail, then 500 in the install job). Both now keep the error; engine jobs had the same cut.
+- Cause of the build failure: **not identified**. Checked for the ARM64 recipe: every third-party dependency has a wheel for Linux aarch64 / Python 3.11 / glibc 2.35, all 138 files answer with the expected size, uv 0.7 reads the lock (dry run on x86_64). The build itself was not run: no ARM64 host here.
+- Validation: backend 958.
+
 ## 2026-12-31 — Full-stack gate failed once on `90d0db8`
 
 - CI `53014354193`: every other job passed; *Run full-stack smoke* exited 1. The job log and diagnostics need a GitHub sign-in, so the failing check is **unknown**. The change (release list, one middleware) is not exercised by that script, and the gate passed on the two commits before.

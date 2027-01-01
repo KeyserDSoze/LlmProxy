@@ -1,3 +1,7 @@
+## 2027-01-01 — ACE-Step does not build on the Spark (open)
+
+Root cause unknown because the Agent hid the error; fixed in source (CI pending). Exact resume point: get the end of `docker build -f /opt/llmproxy-node-agent/acestep-runtime/Dockerfile.arm64` from the Spark (or update the Agent and retry the installation), then fix the recipe. ACE-Step on ARM64 has never been accepted on real hardware.
+
 ## 2026-12-31 — Update agent 500 fixed (source; CI pending)
 
 Cause was GitHub's hourly limit, not the Spark; no upgrade was left half done (Agent 0.2.94, gateway 0.2.97). Exact resume point: release; after the limit resets the owner retries *Update agent* on the Spark, then continues with the cleanup below.

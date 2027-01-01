@@ -105,4 +105,18 @@ public sealed class DockerStartupDiagnosticsTests
         Assert.Contains("model-family profile", ui);
         Assert.Contains("ApplyModelFamilyProfiles=false", ui);
     }
+
+    [Fact]
+    public void A_long_build_log_is_shortened_from_the_start_so_the_error_survives()
+    {
+        var log = string.Join('\n', Enumerable.Range(1, 200).Select(x => $"#8 Setting up package-{x}:arm64 ...")) +
+            "\nERROR: failed to solve: exit code: 100\n";
+
+        var shown = ProcessRunner.KeepEnd(log);
+
+        Assert.True(shown.Length <= 2002);
+        Assert.StartsWith("…\n#8 Setting up package-", shown);
+        Assert.EndsWith("ERROR: failed to solve: exit code: 100", shown);
+        Assert.Equal("short", ProcessRunner.KeepEnd("  short \n"));
+    }
 }

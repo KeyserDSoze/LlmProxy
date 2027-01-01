@@ -83,6 +83,16 @@ public sealed class ProcessRunner
         return text.ToString();
     }
 
+    /// <summary>The last <paramref name="max"/> characters, from a whole line. Docker writes why it failed at the end.</summary>
+    internal static string KeepEnd(string output, int max = 2000)
+    {
+        var text = output.Trim();
+        if (text.Length <= max) return text;
+        var tail = text[^max..];
+        var firstBreak = tail.IndexOf('\n');
+        return "…\n" + (firstBreak >= 0 && firstBreak < max / 2 ? tail[(firstBreak + 1)..] : tail);
+    }
+
     // Streams carriage-return progress (docker, huggingface tqdm) without buffering multi-GB downloads.
     public async Task<CommandResult> RunStreamingAsync(string executable, IEnumerable<string> arguments,
         TimeSpan timeout, CancellationToken cancellationToken, Action<string> onLine,
