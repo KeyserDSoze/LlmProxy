@@ -1,3 +1,7 @@
+## 2027-01-01 — ACE-Step DNS failure fixed in source (CI pending)
+
+Cause: musl-linked `uv` on a network whose DNS servers disagree. Exact resume point: release; the owner updates the Spark Agent and retries the ACE-Step install. Worth checking on the Spark: `resolvectl status` (a DNS server that does not know public names).
+
 ## 2027-01-01 — ACE-Step does not build on the Spark (open)
 
 Root cause unknown because the Agent hid the error; fixed in source (CI pending). The ARM64 image builds and imports on a GitHub ARM64 runner. Exact resume point: get the end of `docker build -f /opt/llmproxy-node-agent/acestep-runtime/Dockerfile.arm64` from the Spark (or update the Agent and retry the installation), then fix the recipe. ACE-Step on ARM64 has never been accepted on real hardware.

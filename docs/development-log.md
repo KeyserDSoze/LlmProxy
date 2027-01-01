@@ -1,3 +1,10 @@
+## 2027-01-01 — ACE-Step on the Spark: musl DNS (source; CI pending)
+
+- The Spark's error, now visible: `uv sync` fails at once with `failed to lookup address information: Name does not resolve` for `github.com`, after apt and git resolved names in the same build.
+- `uv` was copied from the Astral image, statically linked with musl. Reproduced with two DNS servers, one answering NXDOMAIN to everything: curl and the glibc build of uv work, the musl one fails with the same message.
+- Fix: the recipes download the glibc build of uv 0.7.22 and check its SHA-256. No other adapter uses uv.
+- Not verified: the Spark's actual DNS configuration (inferred from the behaviour), the build on the Spark, a generation on a GPU.
+
 ## 2027-01-01 — ARM64 images built in CI, music top five (source; CI pending)
 
 - New workflow *ARM64 runtime images* builds the four GPU adapters on `ubuntu-24.04-arm` and imports each server. First run (`53061383034`): all four images built; ACE-Step imported too, so its recipe is **not** broken in itself and the Spark failure depends on the Spark or on a passing network fault. The other three "failures" were the check importing without the settings the Agent passes; fixed.

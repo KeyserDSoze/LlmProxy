@@ -1,3 +1,7 @@
+## Unreleased — ACE-Step installs where DNS servers disagree
+
+- The ACE-Step image build failed with *Name does not resolve* for `github.com` on a DGX Spark. Its download tool now resolves names like the rest of the system. Needs the updated Agent, then *Retry install*.
+
 ## Unreleased — Top five music models
 
 - *Models → Music* ranks the five most downloaded music models, one per publisher and without repackaged copies. Only ACE-Step 1.5 can be installed.
