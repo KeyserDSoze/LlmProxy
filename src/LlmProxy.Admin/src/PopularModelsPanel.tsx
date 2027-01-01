@@ -7,7 +7,7 @@ import type { PopularModel, PopularModels } from './types'
 /** Kinds with an engine that can load repositories from the Hub. */
 export const RANKED_KINDS: ModelKind[] = ['OpenAi', 'ImageGeneration', 'SpeechSynthesis', 'MusicGeneration', 'AudioTranscription', 'Embedding']
 
-/** The ten most downloaded repositories of one kind that can be installed, and the popular ones that cannot, with why. */
+/** The most downloaded repositories of one kind that can be installed, and the popular ones that cannot, with why. */
 export default function PopularModelsPanel({ kind, canInstall, onInstall }: {
   kind: ModelKind
   canInstall: boolean
@@ -38,7 +38,7 @@ export default function PopularModelsPanel({ kind, canInstall, onInstall }: {
   return <section className="panel" aria-label={t('popular.title')}>
     <div className="panelTitle"><div>
       <h2>{t('popular.title')}</h2>
-      <span>{t('popular.subtitle')}</span>
+      <span>{t(kind === 'MusicGeneration' ? 'popular.subtitleMusic' : 'popular.subtitle')}</span>
     </div></div>
     {error && <div className="error" role="alert">{error}</div>}
     {!error && !result && <p className="muted" role="status">{t('hf.loading')}</p>}
@@ -54,7 +54,7 @@ export default function PopularModelsPanel({ kind, canInstall, onInstall }: {
             onClick={() => onInstall(model)}>{t('catalog.install')}</button></td>
         </tr>)}</tbody>
       </table></div>}
-      {result.other.length > 0 && <details className="notice">
+      {result.other.length > 0 && <details className="notice" open={kind === 'MusicGeneration'}>
         <summary><strong>{t('popular.other')}</strong> ({result.other.length})</summary>
         <div className="tableScroll"><table>
           <thead><tr><th>{t('hf.model')}</th><th>{t('popular.downloads')}</th><th>{t('popular.why')}</th></tr></thead>

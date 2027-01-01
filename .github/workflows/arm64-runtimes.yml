@@ -49,8 +49,12 @@ jobs:
         shell: bash
         run: |
           python=python
+          # The adapters refuse to load without the settings the Agent gives them; any well formed value will do.
+          revision=0000000000000000000000000000000000000000
+          settings=(-e AIRLLM_MODEL_ID=org/model -e QWEN_TTS_MODEL_ID=org/model -e "QWEN_TTS_MODEL_REVISION=$revision"
+            -e "DIFFUSERS_MODEL_REVISION=$revision")
           [[ "$RUNTIME" == acestep ]] && python=/opt/acestep/.venv/bin/python
-          if ! docker run --rm --entrypoint "$python" probe -c "import sys; sys.path.insert(0, '/app'); import server" 2>&1 | tee import.log; then
+          if ! docker run --rm "${settings[@]}" --entrypoint "$python" probe -c "import sys; sys.path.insert(0, '/app'); import server" 2>&1 | tee import.log; then
             echo "::error title=$RUNTIME import::$(tail -n 40 import.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           fi

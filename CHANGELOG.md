@@ -1,3 +1,7 @@
+## Unreleased — Top five music models
+
+- *Models → Music* ranks the five most downloaded music models, one per publisher and without repackaged copies. Only ACE-Step 1.5 can be installed.
+
 ## Unreleased — A failed download or build shows why
 
 - A failed model installation or engine update showed the start of Docker's output and cut off the error itself. It now shows the end. Needs the updated Agent.

@@ -1,3 +1,9 @@
+## 2027-01-01 — ARM64 images built in CI, music top five (source; CI pending)
+
+- New workflow *ARM64 runtime images* builds the four GPU adapters on `ubuntu-24.04-arm` and imports each server. First run (`53061383034`): all four images built; ACE-Step imported too, so its recipe is **not** broken in itself and the Spark failure depends on the Spark or on a passing network fault. The other three "failures" were the check importing without the settings the Agent passes; fixed.
+- Precaution, not a confirmed fix: retries for apt and a 300 s download timeout in the ACE-Step recipes.
+- Music ranking: one per publisher, no repackaged copies, top five. Against the live Hub: MusicGen medium, ACE-Step 1.5, Stable Audio 3, Magenta RealTime 2, YuE2 3B.
+
 ## 2027-01-01 — ACE-Step build fails on the Spark, error hidden (source; CI pending)
 
 - Report (owner): installing `ACE-Step/Ace-Step1.5` ends with *Docker download failed (1)* and apt lines only.

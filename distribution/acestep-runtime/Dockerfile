@@ -6,7 +6,9 @@ FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu22.04
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8 \
     PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     HF_HOME=/root/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Several GB are downloaded below: a slow or interrupted transfer is retried instead of failing the whole build.
+ARG UV_HTTP_TIMEOUT=300
+RUN apt-get -o Acquire::Retries=5 update && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
       build-essential git curl ca-certificates libsndfile1 libsndfile1-dev ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.7 /uv /uvx /bin/

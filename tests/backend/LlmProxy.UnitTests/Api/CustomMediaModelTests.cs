@@ -88,6 +88,25 @@ public sealed class CustomMediaModelTests
         });
 
     [Fact]
+    public void Music_shows_five_publishers_and_no_repackaged_copies()
+    {
+        static HuggingFacePopularService.PopularModel Model(string id, long downloads, string? runtime = null, string? reason = "no_engine") =>
+            new(id, downloads, 0, null, null, false, "https://huggingface.co/" + id, runtime, null, runtime is null ? reason : null);
+
+        var result = HuggingFacePopularService.Rank(ModelSurface.MusicGeneration,
+        [
+            Model("facebook/musicgen-medium", 900), Model("facebook/musicgen-small", 800),
+            Model("Comfy-Org/ACE-Step", 700, reason: "format"),
+            Model("ACE-Music/acestep-xl", 600), Model("ACE-Music/Ace-Step1.5", 500, "acestep"),
+            Model("stabilityai/stable-audio", 400), Model("google/magenta", 300), Model("m-a-p/YuE2", 200), Model("other/sixth", 100)
+        ]);
+
+        Assert.Equal("ACE-Music/Ace-Step1.5", Assert.Single(result.Installable).Id);
+        Assert.Equal(["facebook/musicgen-medium", "stabilityai/stable-audio", "google/magenta", "m-a-p/YuE2"],
+            result.Other.Select(model => model.Id));
+    }
+
+    [Fact]
     public void Ranking_knows_what_each_engine_can_load_and_why_not()
     {
         string[] sdxl = ["model_index.json", "unet/diffusion_pytorch_model.safetensors"];

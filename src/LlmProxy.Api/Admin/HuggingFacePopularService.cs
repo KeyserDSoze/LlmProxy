@@ -12,6 +12,8 @@ namespace LlmProxy.Api.Admin;
 public sealed class HuggingFacePopularService(IHttpClientFactory clients, IMemoryCache cache)
 {
     public const int Top = 10;
+    /// <summary>Music shows one short list: few publishers make these models and many others only repackage them.</summary>
+    public const int MusicTop = 5;
     private const int MaxResponseBytes = 16 * 1024 * 1024;
 
     /// <summary>Why a popular repository is not offered. The Admin translates the code.</summary>
@@ -40,7 +42,7 @@ public sealed class HuggingFacePopularService(IHttpClientFactory clients, IMemor
             "pipeline_tag=automatic-speech-recognition&limit=30"],
         ModelSurface.Embedding => ["pipeline_tag=feature-extraction&filter=gguf&limit=30",
             "pipeline_tag=sentence-similarity&filter=gguf&limit=30", "pipeline_tag=sentence-similarity&limit=15"],
-        ModelSurface.MusicGeneration => ["pipeline_tag=text-to-audio&limit=30"],
+        ModelSurface.MusicGeneration => ["pipeline_tag=text-to-audio&limit=100"],
         _ => []
     };
 
@@ -76,6 +78,11 @@ public sealed class HuggingFacePopularService(IHttpClientFactory clients, IMemor
     public static Result Rank(ModelSurface kind, IEnumerable<PopularModel> models)
     {
         var ordered = models.OrderByDescending(model => model.Downloads).ToArray();
+        if (kind == ModelSurface.MusicGeneration)
+            ordered = ordered.Where(model => model.Reason is not (Reasons.Format or Reasons.Adapter))
+                .GroupBy(model => model.Id.Split('/')[0], StringComparer.OrdinalIgnoreCase)
+                .Select(publisher => publisher.FirstOrDefault(model => model.Runtime is not null) ?? publisher.First())
+                .OrderByDescending(model => model.Downloads).Take(MusicTop).ToArray();
         return new(kind.ToString(),
             ordered.Where(model => model.Runtime is not null).Take(Top).ToArray(),
             ordered.Where(model => model.Runtime is null).Take(Top).ToArray());
@@ -157,6 +164,8 @@ public sealed class HuggingFacePopularService(IHttpClientFactory clients, IMemor
             case ModelSurface.Embedding:
                 return Has(file => file.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
                     ? ("llama.cpp", null, null) : (null, null, Reasons.Format);
+            case ModelSurface.MusicGeneration:
+                return (null, null, gguf || Tagged("diffusion-single-file") ? Reasons.Format : Reasons.NoEngine);
             default:
                 return (null, null, Reasons.NoEngine);
         }

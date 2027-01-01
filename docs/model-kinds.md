@@ -41,6 +41,8 @@ For the three media engines the kind comes from the engine, the profile is fixed
 
 *Discover & install* shows, above the text search, the **ten most downloaded repositories of that kind that can be installed here**, with the engine that would load each (a curated profile when one exists), and a folded list of popular ones that cannot, with the reason: an add-on such as a LoRA, a packaging no engine reads (MLX, ONNX, Core ML, single-file repacks), an architecture newer than the installed engine, or a family no engine serves. Gated repositories stay listed and say that access must be approved on Hugging Face first. Voice (streaming) and System One have nothing to rank.
 
+**Music** is shorter: a **top five**, one model per publisher (the part before `/`), with repackaged copies (GGUF, audio.cpp, single-file) and add-ons left out, because a few models appear many times under other names. The ones without an engine are shown open. Downloads count only the publisher's own repository, so a model mostly downloaded through copies ranks low. Today only ACE-Step 1.5 has an engine.
+
 `GET /api/admin/model-management/hugging-face/popular?kind=<Surface>` returns `{kind, installable[], other[]}` (`id`, `downloads` of the last 30 days, `likes`, `license`, `gated`, `url`, `runtime`, `catalogModelId`, `reason` = `adapter` | `format` | `newer_engine` | `no_engine`). It reads only public Hub metadata (no token), caches each kind for 10 minutes and answers `503` when the Hub is unreachable. Text asks only for repositories with a chat template. The judgement is made from the file list and configuration, so it is a filter, not a promise: the Agent checks again at install and a start can still fail for memory.
 
 ## Embeddings
