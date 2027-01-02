@@ -1,3 +1,7 @@
+## Unreleased — ACE-Step weights download
+
+- Installing ACE-Step stopped after the image build with *"python3": executable file not found*. The image is now `llmproxy-acestep:0.2`. Needs the updated Agent, then *Retry install*.
+
 ## Unreleased — ACE-Step installs where DNS servers disagree
 
 - The ACE-Step image build failed with *Name does not resolve* for `github.com` on a DGX Spark. Its download tool now resolves names like the rest of the system. Needs the updated Agent, then *Retry install*.

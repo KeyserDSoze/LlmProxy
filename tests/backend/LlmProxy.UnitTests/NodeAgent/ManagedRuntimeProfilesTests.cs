@@ -283,7 +283,7 @@ public sealed class ManagedRuntimeProfilesTests
         var request = new InstallRequest("ace-step-1-5-music", "ACE-Step/Ace-Step1.5",
             null, 1, [], "acestep", 1, GpuDevices: "0");
         ManagedRuntimeProfiles.Validate(request);
-        Assert.Equal("llmproxy-acestep:0.1", ManagedRuntimeProfiles.Image(ToRecord(request), Options()));
+        Assert.Equal("llmproxy-acestep:0.2", ManagedRuntimeProfiles.Image(ToRecord(request), Options()));
         Assert.Empty(ManagedRuntimeProfiles.Arguments(ToRecord(request), Options()));
         Assert.ThrowsAny<ArgumentException>(() => ManagedRuntimeProfiles.Validate(
             request with { ProviderModelName = "untrusted/unsafe-model" }));

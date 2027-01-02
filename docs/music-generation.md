@@ -62,7 +62,7 @@ A song takes minutes, so `POST /v1/audio/songs` **always** runs as a job (`docs/
 The first curated model is **ACE-Step 1.5** (`ACE-Step/Ace-Step1.5`, MIT licence): a diffusion music model with a 1.7B language-model planner, multilingual lyrics, up to 10 minutes of audio. The turbo configuration (8 inference steps) is installed.
 
 ```text
-client -> gateway /v1/audio/songs -> Agent relay -> container llmproxy-acestep:0.1
+client -> gateway /v1/audio/songs -> Agent relay -> container llmproxy-acestep:0.2
                                                      |- adapter (FastAPI, :8000): validation, one song at a time, tags
                                                      `- ACE-Step api_server (127.0.0.1:8001)
                                                           release_task -> query_result -> download

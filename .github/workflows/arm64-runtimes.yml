@@ -45,6 +45,14 @@ jobs:
             exit 1
           fi
 
+      - name: Run the interpreter the Agent downloads weights with
+        shell: bash
+        run: |
+          if ! docker run --rm --entrypoint python3 probe -c "import huggingface_hub" 2>&1 | tee download.log; then
+            echo "::error title=$RUNTIME download interpreter::$(tail -n 20 download.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
+
       - name: Import the adapter
         shell: bash
         run: |

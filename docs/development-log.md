@@ -1,3 +1,9 @@
+## 2027-01-02 — ACE-Step: no python3 for the weight download; end to end check (source; CI pending)
+
+- Spark (0.2.101): the image builds, then the download step `docker run --entrypoint python3` fails: the interpreter of the image was only in the virtual environment, not on `PATH`. CI had imported the adapter with the venv path and so missed it.
+- Fix: venv on `PATH`, image tag `0.2` (the Agent never rebuilds an existing tag). The ARM64 workflow now runs the same interpreter for every adapter.
+- New workflow *ACE-Step end to end*: the real Agent builds and downloads, then the container loads the model and makes a song on CPU (`tests/runtime/acestep_cpu_e2e.sh`). It does not cover CUDA.
+
 ## 2027-01-01 — ACE-Step on the Spark: musl DNS (source; CI pending)
 
 - The Spark's error, now visible: `uv sync` fails at once with `failed to lookup address information: Name does not resolve` for `github.com`, after apt and git resolved names in the same build.

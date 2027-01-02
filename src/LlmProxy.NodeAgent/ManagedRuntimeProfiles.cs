@@ -232,7 +232,7 @@ public static class ManagedRuntimeProfiles
             "kokoro" => "llmproxy-kokoro:0.1",
             "qwen-tts" => "llmproxy-qwen-tts:0.1",
             "diffusers" => "llmproxy-diffusers:0.2",
-            "acestep" => "llmproxy-acestep:0.1",
+            "acestep" => "llmproxy-acestep:0.2",
             _ => options.DockerImage
         };
 

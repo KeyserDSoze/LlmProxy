@@ -1,0 +1,36 @@
+name: ACE-Step end to end
+
+# Install through the Agent, load the model and make a song, on CPU. Slow and heavy, so only when ACE-Step changes.
+on:
+  push:
+    branches: [main]
+    paths: ['distribution/acestep-runtime/**', 'tests/runtime/acestep_cpu_e2e.sh', '.github/workflows/acestep-e2e.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: acestep-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  song:
+    name: From install to a song (ARM64, CPU)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo fallocate -l 16G /swap-acestep && sudo chmod 600 /swap-acestep && sudo mkswap /swap-acestep && sudo swapon /swap-acestep || echo "no extra swap"
+          df -h /; free -g
+
+      - name: Install, start and make a song
+        run: bash tests/runtime/acestep_cpu_e2e.sh

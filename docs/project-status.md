@@ -1,3 +1,7 @@
+## 2027-01-02 — ACE-Step install, second failure fixed (CI pending)
+
+The Spark built the image and failed at the weight download. Exact resume point: wait for *ACE-Step end to end* to pass, then the owner updates the Spark Agent and retries. Still unverified: anything on the GPU.
+
 ## 2027-01-01 — ACE-Step DNS failure fixed in source (CI pending)
 
 Cause: musl-linked `uv` on a network whose DNS servers disagree. Exact resume point: release; the owner updates the Spark Agent and retries the ACE-Step install. Worth checking on the Spark: `resolvectl status` (a DNS server that does not know public names).

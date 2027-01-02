@@ -32,6 +32,7 @@ RUN uv sync --frozen --no-dev --python 3.11 \
 
 WORKDIR /app
 COPY contract.py server.py /app/
-ENV ACESTEP_HOME=/opt/acestep
+# The Agent downloads the weights by running "python3" in this image.
+ENV ACESTEP_HOME=/opt/acestep PATH=/opt/acestep/.venv/bin:$PATH
 EXPOSE 8000
 CMD ["/opt/acestep/.venv/bin/python", "-m", "uvicorn", "server:app", "--app-dir", "/app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
