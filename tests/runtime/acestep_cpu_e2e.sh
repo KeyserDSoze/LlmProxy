@@ -8,19 +8,30 @@ WORK="$(mktemp -d)"
 STAGE="publishing the Agent"
 AGENT_PID=""
 
-annotate() { sed 's/%/%25/g' | cut -c1-300 | awk '{printf "%s%%0A", $0}'; }
+annotate() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'; }
+# Progress bars write carriage returns and colour codes, which would cut an annotation short.
+plain() { tr '\r' '\n' | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | tr -cd '\11\12\40-\176' | grep -vE '^\s*$|GET /health' | cut -c1-240; }
+report() {
+  [[ -s "$2" ]] || return 0
+  echo "--- $1"; cat "$2"
+  [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::error title=$1::$(tail -c 3500 "$2" | annotate)"
+}
 finish() {
   local code=$?
   if (( code != 0 )); then
+    set +e
     {
-      echo "failed while $STAGE (exit $code)"
-      df -h / | tail -1
-      free -g | head -2
-      [[ -f "$WORK/job.json" ]] && jq -r '"job: \(.status) \(.detail)\n\(.error // "")"' "$WORK/job.json" | tail -n 25
-      docker logs song 2>&1 | grep -vE '^\s*$|GET /health' | tail -n 45
-    } > "$WORK/report.txt" || true
-    cat "$WORK/report.txt"
-    [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::error title=ACE-Step end to end::$(annotate < "$WORK/report.txt")"
+      echo "failed while $STAGE (exit $code) after $((SECONDS / 60)) minutes"
+      docker inspect -f 'container {{.State.Status}}, exit {{.State.ExitCode}}, out of memory {{.State.OOMKilled}}' song 2>&1
+      free -g | head -3
+      [[ -f "$WORK/job.json" ]] && jq -r '"job: \(.status) \(.detail) \(.error // "")"' "$WORK/job.json" | tail -n 12
+    } > "$WORK/summary.txt"
+    docker logs song > "$WORK/song.log" 2>&1
+    plain < "$WORK/song.log" | grep -iE -A2 'error|exception|traceback|killed|fail|warn' | tail -n 40 > "$WORK/errors.txt"
+    plain < "$WORK/song.log" | tail -n 35 > "$WORK/tail.txt"
+    report "ACE-Step end to end" "$WORK/summary.txt"
+    report "ACE-Step errors in the log" "$WORK/errors.txt"
+    report "ACE-Step end of the log" "$WORK/tail.txt"
   fi
   docker rm -f song >/dev/null 2>&1 || true
   [[ -n "$AGENT_PID" ]] && kill "$AGENT_PID" 2>/dev/null || true
